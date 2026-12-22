@@ -24,6 +24,11 @@ Flows
 | `mustql/dangerous-eval` | Any `eval`, `exec`, or `Function` call |
 | `mustql/dangerous-deserialize` | `pickle` or unsafe YAML load |
 | `mustql/command-sinks` | Command execution APIs |
+| `mustql/remote-to-helper` | Remote input passed into a helper that reaches a sink |
+| `mustql/hardcoded-secret` | Secret-like string literals |
+| `mustql/path-sinks` | File open and read APIs |
+| `mustql/html-sinks` | HTML write APIs such as `innerHTML` |
+| `mustql/ssrf-sinks` | Outbound HTTP APIs |
 
 ```bash
 mustql packs

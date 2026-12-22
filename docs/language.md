@@ -1,11 +1,13 @@
 # MustQL language
 
-A query starts with a table and then applies pipeline operators.
+A query starts with a table, `union`, or `search`, then applies pipeline operators. `let` bindings can name intermediate results.
 
 ```mustql
-Calls
-| where Callee in ("eval", "exec")
-| project File, Function, Callee, StartLine
+let Dangerous =
+  Calls | where Callee in ("eval", "exec");
+Dangerous
+| extend Name = toupper(Callee)
+| project File, Function, Name, StartLine
 | sort by File asc, StartLine asc
 | take 20
 ```
@@ -19,38 +21,59 @@ Keywords are case-insensitive. Column names are case-sensitive and match the sch
 Calls | take 5
 ```
 
+## let
+
+```mustql
+let Remote = Sources | where Kind == "remote";
+Flows | join kind=inner (Remote) on FunctionId
+```
+
+Separate `let` statements with `;`.
+
+## search and union
+
+```mustql
+search "eval"
+```
+
+`search` looks through every table and adds a `_Table` column.
+
+```mustql
+union Calls, Sinks
+Calls | union (Sinks | where Kind == "code")
+```
+
 ## Operators
 
 ### where
 
-Keep rows that match a condition.
-
 ```mustql
 Calls | where Callee == "eval" and Language == "python"
+Calls | where Callee has_any ("eval", "exec")
+Calls | where strlen(Callee) > 3
 ```
 
 Comparisons: `==`, `!=`, `<`, `>`, `<=`, `>=`
 
-String tests: `has`, `contains`, `startswith`, `endswith`, `matches`
+String tests: `has`, `contains`, `startswith`, `endswith`, `matches`, `has_any`
 
 Membership: `in ("eval", "exec")`
 
 Boolean: `and`, `or`, `not`
 
-### project
+Arithmetic: `+`, `-`, `*`, `/`
 
-Choose or rename columns.
+### Functions
+
+`tolower`, `toupper`, `strlen`, `strcat`, `substring`, `split`, `replace`, `trim`, `reverse`, `indexof`, `countof`, `iff`, `isempty`, `isnotempty`, `isnull`, `isnotnull`, `tostring`, `toint`, `todouble`, `coalesce`, `bin`, `abs`
+
+### project, project-away, project-rename, extend
 
 ```mustql
 Calls | project File, Line = StartLine, Callee
-```
-
-### extend
-
-Add a column and keep the rest.
-
-```mustql
-Calls | extend ShortCallee = Callee
+Calls | project-away Text
+Calls | project-rename Line = StartLine
+Calls | extend Short = split(Callee, ".", 0)
 ```
 
 ### join
@@ -60,41 +83,31 @@ Flows
 | join kind=inner (Sources | where Kind == "remote") on FunctionId
 ```
 
-Supported kinds: `inner`, `leftouter`. Default is `inner`.
+Kinds: `inner`, `leftouter`, `rightouter`, `fullouter`, `leftanti`, `rightanti`.
 
-You can also write `on $left.FunctionId == $right.FunctionId`.
+Multi-column joins: `on File, Function` or `on $left.File == $right.File and $left.Function == $right.Function`.
 
 ### summarize
 
 ```mustql
 Calls
-| summarize Count = count() by Callee
+| summarize Count = count(), Names = make_set(Function) by Callee
 | sort by Count desc
 ```
 
-Aggregations: `count()`, `dcount(Column)`, `min(Column)`, `max(Column)`, `sum(Column)`, `avg(Column)`.
+Aggregations: `count()`, `dcount(Column)`, `min`, `max`, `sum`, `avg`, `make_set`, `make_list`.
 
-### sort
+### sort, top, take, count, distinct
 
 ```mustql
 Calls | sort by File asc, StartLine desc
-```
-
-`order by` is accepted as the same operator.
-
-### take
-
-```mustql
+Calls | top 10 by StartLine desc
 Calls | take 10
-```
-
-`limit` is accepted as the same operator.
-
-### distinct
-
-```mustql
+Calls | count
 Calls | distinct Callee
 ```
+
+`order by` and `limit` are accepted aliases.
 
 ## Literals
 
@@ -103,5 +116,9 @@ Calls | distinct Callee
 - Booleans: `true`, `false`
 
 ## Query files
+
+```bash
+mustql query --file examples/queries/dangerous-calls.mql
+```
 
 Saved queries use the `.mql` suffix. Metadata comments at the top of a pack query are ignored by the language and read by `mustql scan`.

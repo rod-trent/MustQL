@@ -1,0 +1,7 @@
+// @id mustql/ssrf-sinks
+// @name Outbound request sink
+// @severity warning
+// @description An outbound HTTP API was called.
+Sinks
+| where Kind == "ssrf"
+| project File, Function, Callee, StartLine

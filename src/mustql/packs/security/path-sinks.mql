@@ -1,0 +1,7 @@
+// @id mustql/path-sinks
+// @name File path sink
+// @severity warning
+// @description A file open or read API was called.
+Sinks
+| where Kind == "path"
+| project File, Function, Callee, StartLine

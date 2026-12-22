@@ -14,6 +14,10 @@ def test_extract_and_query_eval(tmp_path):
     files = {row["File"] for row in rows}
     assert "app.py" in files
     assert "server.js" in files
+    go_rows = query_db(db, 'Calls | where File == "handler.go" | project Callee')
+    java_rows = query_db(db, 'Calls | where File == "App.java" | project Callee')
+    assert any("Command" in row["Callee"] or row["Callee"] == "eval" for row in go_rows)
+    assert any(row["Callee"].endswith("exec") for row in java_rows)
 
 
 def test_remote_eval_flow(tmp_path):
@@ -27,6 +31,12 @@ def test_remote_eval_flow(tmp_path):
     assert "search" in functions
     assert "handle" in functions
     assert "safe_search" not in functions
+    helper = query_db(db, 'Flows | where Function == "search_via_helper"')
+    assert helper
+    secrets = query_db(db, 'Literals | where Value contains "AKIA"')
+    assert secrets
+    classes = query_db(db, 'Classes | where Name == "App"')
+    assert classes
 
 
 def test_sanitized_flow_is_marked(tmp_path):
@@ -44,3 +54,5 @@ def test_security_pack_finds_command_and_sql(tmp_path):
     assert "mustql/remote-to-eval" in rule_ids
     assert "mustql/remote-to-command" in rule_ids
     assert "mustql/remote-to-sql" in rule_ids
+    assert "mustql/hardcoded-secret" in rule_ids
+    assert "mustql/remote-to-helper" in rule_ids

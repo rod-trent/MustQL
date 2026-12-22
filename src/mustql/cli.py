@@ -33,7 +33,8 @@ def main(argv: list[str] | None = None) -> int:
     extract_p.add_argument("--db", help="Database path. Defaults to <path>/.mustql/mustql.db.")
 
     query_p = sub.add_parser("query", help="Run a MustQL query against an extracted database.")
-    query_p.add_argument("text", help="MustQL query text.")
+    query_p.add_argument("text", nargs="?", help="MustQL query text.")
+    query_p.add_argument("--file", help="Read the query from a .mql file.")
     query_p.add_argument("--db", help="Database path.")
     query_p.add_argument("--path", default=".", help="Repository root used to find the default database.")
     query_p.add_argument("--format", choices=["table", "json", "csv"], default="table")
@@ -157,7 +158,12 @@ def _dispatch(args: argparse.Namespace) -> int:
         db_path = _db_from_args(args)
         if not db_path.exists():
             raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
-        rows = query_db(db_path, args.text)
+        text = args.text
+        if args.file:
+            text = Path(args.file).read_text(encoding="utf-8")
+        if not text:
+            raise ValueError("Provide a query or --file.")
+        rows = query_db(db_path, text)
         print(render(rows, args.format))
         return 0
 

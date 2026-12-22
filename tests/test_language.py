@@ -55,6 +55,24 @@ def test_join():
     assert rows[0]["Name"] == "request.args.get"
 
 
+def test_let_functions_and_union():
+    rows = run_query(
+        'let Dangerous = Calls | where Callee == "eval"; Dangerous | extend Name = toupper(Callee) | project File, Name',
+        TABLES,
+    )
+    assert rows[0]["Name"] == "EVAL"
+    unioned = run_query("union Calls, Sources | count", TABLES)
+    assert unioned == [{"Count": 4}]
+
+
+def test_search_top_and_project_away():
+    rows = run_query('search "eval" | top 2 by StartLine desc', TABLES)
+    assert len(rows) == 2
+    trimmed = run_query("Calls | project-away Function | take 1", TABLES)
+    assert "Function" not in trimmed[0]
+    assert "Callee" in trimmed[0]
+
+
 def test_unknown_table():
     try:
         run_query("Widgets | take 1", TABLES)

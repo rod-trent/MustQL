@@ -1,0 +1,9 @@
+// @id mustql/remote-to-helper
+// @name Remote input reaches a helper sink
+// @severity error
+// @description Remote input is passed into another function that reaches a sink.
+Flows
+| where SourceKind in ("remote", "local")
+| where Path contains "("
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

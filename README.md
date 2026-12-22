@@ -41,16 +41,16 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.4 does
+## What version 0.5 does
 
-- Extracts Python, JavaScript, and TypeScript into tables: `Files`, `Functions`, `Calls`, `Imports`, `Assignments`, `Sources`, `Sinks`, `Sanitizers`, `Flows`, `Dependencies`, `Threats`
-- Runs a KQL-inspired pipeline language
-- Ships a security pack for remote-to-eval, command, and SQL flows
+- Extracts Python, JavaScript, TypeScript, Go, and Java into tables such as `Files`, `Functions`, `Classes`, `Parameters`, `Calls`, `CallEdges`, `Literals`, `Flows`, `Dependencies`, and `Threats`
+- Runs a KQL-inspired pipeline language with `let`, functions, `union`, `search`, and richer joins
+- Ships a security pack for injection, helper flows, secrets, path, HTML, and outbound-request sinks
 - Matches dependencies and imports against CVEs and threat intelligence, including older and newly published advisories
 - Emits table, JSON, CSV, SARIF, CEF, LEEF, OCSF, ECS, syslog, and HEC
 - Sends findings to Splunk, Microsoft Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook/syslog collector
 
-Flow tracking is intra-function. It follows assignments inside one function. It does not yet trace across function or file boundaries.
+Flow tracking follows assignments inside one function and one helper hop when a tainted argument is passed to another function. Deeper whole-program dataflow is still ahead.
 
 ## Docs
 

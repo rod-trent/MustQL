@@ -2,7 +2,7 @@
 
 ```text
 mustql extract [path] [--db PATH]
-mustql query TEXT [--path PATH] [--db PATH] [--format table|json|csv]
+mustql query [TEXT] [--file FILE] [--path PATH] [--db PATH] [--format table|json|csv]
 mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE]
 mustql intel update [--path PATH] [--db PATH] [--offline] [--intel-file FILE]
 mustql intel status [--path PATH] [--db PATH]
@@ -22,7 +22,7 @@ Default database: `<path>/.mustql/mustql.db`
 
 ## query
 
-Run one MustQL query. The database must already exist.
+Run one MustQL query. The database must already exist. Pass the query text, or `--file` to read a `.mql` file.
 
 ## scan
 

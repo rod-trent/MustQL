@@ -1,25 +1,27 @@
 # Limits
 
-MustQL 0.4 is a working hunter. It is not a full replacement for a compiler-grade analysis engine.
+MustQL 0.5 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
 
 ## Extraction
 
 - No build step. Incomplete or invalid files are parsed best-effort.
-- Only Python, JavaScript, and TypeScript are extracted.
+- Python, JavaScript, TypeScript, Go, and Java are extracted.
 - tree-sitter sees syntax. It does not resolve every import, type, or dynamic call.
+- Call edges resolve by function name, preferring the same file.
 
 ## Flows
 
-- Taint is tracked inside one function.
-- Cross-function and cross-file flows are not emitted yet.
+- Intra-function taint follows assignments inside one function.
+- Cross-function flows cover one helper hop when a tainted argument is passed to a function whose parameter reaches a sink.
+- Deeper whole-program dataflow is not emitted yet.
 - Source, sink, and sanitizer models are name-based.
 - A sanitized flow is marked `Sanitized == true`. Packs currently keep unsanitized flows.
 
 ## Language
 
-- The query language is a focused pipeline subset, not full KQL.
-- Joins support `inner` and `leftouter`.
-- There is no `let` binding yet.
+- The query language is a KQL-inspired pipeline language with `let`, functions, `union`, `search`, and several join kinds.
+- It is not a full KQL or QL implementation.
+- There is no user-defined function yet.
 
 ## Threat intelligence
 

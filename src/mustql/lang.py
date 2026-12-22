@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+import math
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any
 
 
@@ -14,6 +15,8 @@ class MustQLError(Exception):
 KEYWORDS = {
     "where",
     "project",
+    "project-away",
+    "project-rename",
     "extend",
     "join",
     "summarize",
@@ -22,7 +25,12 @@ KEYWORDS = {
     "by",
     "take",
     "limit",
+    "top",
     "distinct",
+    "union",
+    "search",
+    "count",
+    "let",
     "and",
     "or",
     "not",
@@ -32,18 +40,20 @@ KEYWORDS = {
     "startswith",
     "endswith",
     "matches",
+    "has_any",
     "asc",
     "desc",
     "kind",
     "true",
     "false",
     "on",
-    "count",
     "dcount",
     "min",
     "max",
     "sum",
     "avg",
+    "make_set",
+    "make_list",
 }
 
 
@@ -70,8 +80,12 @@ class Lexer:
                 while self.i < len(self.text) and self.text[self.i] != "\n":
                     self.i += 1
                 continue
-            if ch in "|(),":
+            if ch in "|(),;":
                 tokens.append(Token(ch, ch, self.i))
+                self.i += 1
+                continue
+            if ch in "+-*/":
+                tokens.append(Token("OP", ch, self.i))
                 self.i += 1
                 continue
             if ch in "=!<>":
@@ -141,17 +155,23 @@ class Lexer:
     def _ident(self) -> Token:
         start = self.i
         while self.i < len(self.text) and (
-            self.text[self.i].isalnum() or self.text[self.i] in "._$"
+            self.text[self.i].isalnum() or self.text[self.i] in "._$-"
         ):
             self.i += 1
-        value = self.text[start : self.i]
-        return Token("IDENT", value, start)
+        return Token("IDENT", self.text[start : self.i], start)
 
 
 @dataclass
 class Query:
     table: str
     operators: list[Any]
+    source: Any = None
+
+
+@dataclass
+class Script:
+    lets: list[tuple[str, Query]] = field(default_factory=list)
+    query: Query | None = None
 
 
 class Parser:
@@ -159,14 +179,62 @@ class Parser:
         self.tokens = tokens
         self.i = 0
 
+    def parse_script(self) -> Script:
+        lets: list[tuple[str, Query]] = []
+        while self._check_keyword("let"):
+            self._advance()
+            name = self._expect_ident("a let name")
+            self._expect_op("=")
+            lets.append((name, self._query()))
+            if self._check(";"):
+                self._advance()
+        query = self._query()
+        self._expect("EOF", "end of query")
+        return Script(lets=lets, query=query)
+
     def parse(self) -> Query:
-        table = self._expect_ident("a table name")
+        script = self.parse_script()
+        if script.query is None:
+            raise MustQLError("Query is empty.")
+        return script.query
+
+    def _query(self) -> Query:
+        source = self._source()
         operators = []
         while self._check("|"):
             self._advance()
             operators.append(self._operator())
-        self._expect("EOF", "end of query")
-        return Query(table=table, operators=operators)
+        table = source[1] if source[0] == "table" else source[0]
+        return Query(table=table, operators=operators, source=source)
+
+    def _source(self) -> Any:
+        if self._check_keyword("union"):
+            self._advance()
+            return ("union", self._union_inputs())
+        if self._check_keyword("search"):
+            self._advance()
+            return ("search", self._primary())
+        table = self._expect_ident("a table name")
+        return ("table", table)
+
+    def _union_inputs(self) -> list[Any]:
+        items = [self._union_input()]
+        while self._check(","):
+            self._advance()
+            items.append(self._union_input())
+        return items
+
+    def _union_input(self) -> Any:
+        if self._check("("):
+            self._advance()
+            query = Parser(self._subquery_tokens())._query_until_eof()
+            return ("query", query)
+        return ("table", self._expect_ident("a table name"))
+
+    def _query_until_eof(self) -> Query:
+        query = self._query()
+        self._expect("EOF", "end of subquery")
+        return query
 
     def _operator(self) -> Any:
         token = self._advance()
@@ -177,6 +245,10 @@ class Parser:
             return ("where", self._expr())
         if op == "project":
             return ("project", self._named_list())
+        if op == "project-away":
+            return ("project-away", self._ident_list())
+        if op == "project-rename":
+            return ("project-rename", self._named_list())
         if op == "extend":
             return ("extend", self._named_list())
         if op == "join":
@@ -188,11 +260,38 @@ class Parser:
         if op in {"take", "limit"}:
             number = self._expect("NUMBER", "a number after take")
             return ("take", int(float(number.value)))
+        if op == "top":
+            number = self._expect("NUMBER", "a number after top")
+            keys = []
+            if self._check_keyword("by"):
+                self._advance()
+                keys = self._sort_keys()
+            return ("top", int(float(number.value)), keys)
         if op == "distinct":
             cols = []
-            if self._check("IDENT") and self._current().value.lower() not in {"where", "project"}:
+            if self._check("IDENT") and self._current().value.lower() not in {
+                "where",
+                "project",
+                "extend",
+                "join",
+                "summarize",
+                "sort",
+                "order",
+                "take",
+                "limit",
+                "top",
+                "union",
+                "search",
+                "count",
+            }:
                 cols = self._ident_list()
             return ("distinct", cols)
+        if op == "union":
+            return ("union-op", self._union_inputs())
+        if op == "search":
+            return ("search-op", self._primary())
+        if op == "count":
+            return ("count",)
         raise MustQLError(f"Unknown operator '{token.value}' at position {token.pos}.")
 
     def _join(self) -> Any:
@@ -202,10 +301,25 @@ class Parser:
             self._expect_op("=")
             kind = self._expect_ident("a join kind")
         self._expect("(", "'(' after join")
-        subquery = Parser(self._subquery_tokens()).parse()
+        subquery = Parser(self._subquery_tokens())._query_until_eof()
         self._expect_keyword("on")
-        left, right = self._join_on()
-        return ("join", kind, subquery, left, right)
+        keys = self._join_keys()
+        return ("join", kind, subquery, keys)
+
+    def _join_keys(self) -> list[tuple[str, str]]:
+        keys = [self._join_key()]
+        while self._check(",") or self._check_keyword("and"):
+            self._advance()
+            keys.append(self._join_key())
+        return keys
+
+    def _join_key(self) -> tuple[str, str]:
+        left = self._expect_ident("a join column")
+        if self._check("OP") and self._current().value == "==":
+            self._advance()
+            right = self._expect_ident("a join column")
+            return _strip_side(left), _strip_side(right)
+        return _strip_side(left), _strip_side(left)
 
     def _subquery_tokens(self) -> list[Token]:
         depth = 1
@@ -220,15 +334,7 @@ class Parser:
                     collected.append(Token("EOF", "", token.pos))
                     return collected
             collected.append(token)
-        raise MustQLError("Unclosed join subquery.")
-
-    def _join_on(self) -> tuple[str, str]:
-        left = self._expect_ident("a join column")
-        if self._check("OP") and self._current().value == "==":
-            self._advance()
-            right = self._expect_ident("a join column")
-            return _strip_side(left), _strip_side(right)
-        return _strip_side(left), _strip_side(left)
+        raise MustQLError("Unclosed subquery.")
 
     def _summarize(self) -> Any:
         aggs = [self._agg()]
@@ -257,6 +363,9 @@ class Parser:
     def _sort(self) -> Any:
         if self._check_keyword("by"):
             self._advance()
+        return ("sort", self._sort_keys())
+
+    def _sort_keys(self) -> list[tuple[str, str]]:
         keys = []
         while True:
             col = self._expect_ident("a sort column")
@@ -267,7 +376,7 @@ class Parser:
             if not self._check(","):
                 break
             self._advance()
-        return ("sort", keys)
+        return keys
 
     def _named_list(self) -> list[tuple[str, Any]]:
         items = [self._named_expr()]
@@ -317,27 +426,50 @@ class Parser:
         return self._compare()
 
     def _compare(self) -> Any:
-        left = self._primary()
+        left = self._add()
         if self._check_keyword("in"):
             self._advance()
             return ("in", left, self._list())
+        if self._check_keyword("has_any"):
+            self._advance()
+            return ("has_any", left, self._list())
         for op in ("has", "contains", "startswith", "endswith", "matches"):
             if self._check_keyword(op):
                 self._advance()
-                return (op, left, self._primary())
+                return (op, left, self._add())
         if self._check("OP") and self._current().value in {"==", "!=", "<", ">", "<=", ">="}:
             op = self._advance().value
-            return (op, left, self._primary())
+            return (op, left, self._add())
         return left
+
+    def _add(self) -> Any:
+        left = self._mul()
+        while self._check("OP") and self._current().value in {"+", "-"}:
+            op = self._advance().value
+            left = (op, left, self._mul())
+        return left
+
+    def _mul(self) -> Any:
+        left = self._unary()
+        while self._check("OP") and self._current().value in {"*", "/"}:
+            op = self._advance().value
+            left = (op, left, self._unary())
+        return left
+
+    def _unary(self) -> Any:
+        if self._check("OP") and self._current().value == "-":
+            self._advance()
+            return ("neg", self._unary())
+        return self._primary()
 
     def _list(self) -> list[Any]:
         self._expect("(", "'(' after in")
         items = []
         if not self._check(")"):
-            items.append(self._primary())
+            items.append(self._expr())
             while self._check(","):
                 self._advance()
-                items.append(self._primary())
+                items.append(self._expr())
         self._expect(")", "')' after list")
         return items
 
@@ -353,6 +485,17 @@ class Parser:
         if token.kind == "IDENT" and token.value.lower() in {"true", "false"}:
             self._advance()
             return ("lit", token.value.lower() == "true")
+        if token.kind == "IDENT" and self._peek_kind() == "(":
+            name = self._advance().value
+            self._advance()
+            args = []
+            if not self._check(")"):
+                args.append(self._expr())
+                while self._check(","):
+                    self._advance()
+                    args.append(self._expr())
+            self._expect(")", "')' after function arguments")
+            return ("call", name.lower(), args)
         if token.kind == "IDENT":
             self._advance()
             return ("col", token.value)
@@ -426,6 +569,10 @@ def parse(text: str) -> Query:
     return Parser(Lexer(text).tokenize()).parse()
 
 
+def parse_script(text: str) -> Script:
+    return Parser(Lexer(text).tokenize()).parse_script()
+
+
 def _truthy(value: Any) -> bool:
     return bool(value)
 
@@ -438,6 +585,17 @@ def _as_text(value: Any) -> str:
     return str(value)
 
 
+def _as_number(value: Any) -> float:
+    if isinstance(value, bool):
+        return 1.0 if value else 0.0
+    if isinstance(value, (int, float)):
+        return float(value)
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise MustQLError(f"Expected a number, got {value!r}.") from exc
+
+
 def eval_expr(expr: Any, row: dict) -> Any:
     kind = expr[0]
     if kind == "lit":
@@ -446,12 +604,32 @@ def eval_expr(expr: Any, row: dict) -> Any:
         if expr[1] not in row:
             raise MustQLError(f"Unknown column '{expr[1]}'.")
         return row[expr[1]]
+    if kind == "call":
+        return _call(expr[1], [eval_expr(arg, row) for arg in expr[2]])
     if kind == "not":
         return not _truthy(eval_expr(expr[1], row))
+    if kind == "neg":
+        return -_as_number(eval_expr(expr[1], row))
     if kind == "and":
         return _truthy(eval_expr(expr[1], row)) and _truthy(eval_expr(expr[2], row))
     if kind == "or":
         return _truthy(eval_expr(expr[1], row)) or _truthy(eval_expr(expr[2], row))
+    if kind in {"+", "-", "*", "/"}:
+        left = eval_expr(expr[1], row)
+        right = eval_expr(expr[2], row)
+        if kind == "+" and (isinstance(left, str) or isinstance(right, str)):
+            return _as_text(left) + _as_text(right)
+        left_n = _as_number(left)
+        right_n = _as_number(right)
+        if kind == "+":
+            return left_n + right_n
+        if kind == "-":
+            return left_n - right_n
+        if kind == "*":
+            return left_n * right_n
+        if right_n == 0:
+            raise MustQLError("Division by zero.")
+        return left_n / right_n
     if kind in {"==", "!=", "<", ">", "<=", ">="}:
         left = eval_expr(expr[1], row)
         right = eval_expr(expr[2], row)
@@ -470,6 +648,9 @@ def eval_expr(expr: Any, row: dict) -> Any:
         left = eval_expr(expr[1], row)
         options = [eval_expr(item, row) for item in expr[2]]
         return left in options
+    if kind == "has_any":
+        text = _as_text(eval_expr(expr[1], row)).lower()
+        return any(_as_text(eval_expr(item, row)).lower() in text for item in expr[2])
     if kind in {"has", "contains"}:
         return _as_text(eval_expr(expr[2], row)).lower() in _as_text(eval_expr(expr[1], row)).lower()
     if kind == "startswith":
@@ -486,14 +667,109 @@ def eval_expr(expr: Any, row: dict) -> Any:
     raise MustQLError(f"Unsupported expression '{kind}'.")
 
 
+def _call(name: str, args: list[Any]) -> Any:
+    if name in {"tolower", "tolowercase"}:
+        return _as_text(args[0]).lower()
+    if name in {"toupper", "touppercase"}:
+        return _as_text(args[0]).upper()
+    if name == "strlen":
+        return len(_as_text(args[0]))
+    if name == "strcat":
+        return "".join(_as_text(arg) for arg in args)
+    if name == "substring":
+        text = _as_text(args[0])
+        start = int(_as_number(args[1])) if len(args) > 1 else 0
+        if len(args) > 2:
+            return text[start : start + int(_as_number(args[2]))]
+        return text[start:]
+    if name == "split":
+        text = _as_text(args[0])
+        sep = _as_text(args[1]) if len(args) > 1 else ","
+        index = int(_as_number(args[2])) if len(args) > 2 else 0
+        parts = text.split(sep)
+        return parts[index] if 0 <= index < len(parts) else ""
+    if name == "replace":
+        return _as_text(args[0]).replace(_as_text(args[1]), _as_text(args[2]) if len(args) > 2 else "")
+    if name == "trim":
+        return _as_text(args[0]).strip()
+    if name == "reverse":
+        return _as_text(args[0])[::-1]
+    if name == "indexof":
+        return _as_text(args[0]).find(_as_text(args[1]))
+    if name == "countof":
+        return _as_text(args[0]).count(_as_text(args[1]))
+    if name in {"iff", "iif"}:
+        return args[1] if _truthy(args[0]) else args[2]
+    if name == "isempty":
+        return args[0] in (None, "")
+    if name == "isnotempty":
+        return args[0] not in (None, "")
+    if name == "isnull":
+        return args[0] is None
+    if name == "isnotnull":
+        return args[0] is not None
+    if name == "tostring":
+        return _as_text(args[0])
+    if name in {"toint", "tolong"}:
+        return int(_as_number(args[0]))
+    if name in {"todouble", "toreal"}:
+        return float(_as_number(args[0]))
+    if name == "coalesce":
+        for arg in args:
+            if arg not in (None, ""):
+                return arg
+        return args[-1] if args else None
+    if name == "bin":
+        value = _as_number(args[0])
+        size = _as_number(args[1]) if len(args) > 1 else 1
+        if size == 0:
+            raise MustQLError("bin size cannot be zero.")
+        return math.floor(value / size) * size
+    if name == "abs":
+        return abs(_as_number(args[0]))
+    raise MustQLError(f"Unknown function '{name}'.")
+
+
 def execute(query: Query, tables: dict[str, list[dict]]) -> list[dict]:
-    if query.table not in tables:
-        raise MustQLError(
-            f"Unknown table '{query.table}'. Available tables: {', '.join(tables)}."
-        )
-    rows = [dict(row) for row in tables[query.table]]
+    rows = _source_rows(query.source or ("table", query.table), tables)
     for operator in query.operators:
         rows = apply_operator(operator, rows, tables)
+    return rows
+
+
+def _source_rows(source: Any, tables: dict[str, list[dict]]) -> list[dict]:
+    kind = source[0]
+    if kind == "table":
+        table = source[1]
+        if table not in tables:
+            raise MustQLError(
+                f"Unknown table '{table}'. Available tables: {', '.join(tables)}."
+            )
+        return [dict(row) for row in tables[table]]
+    if kind == "union":
+        return _union_rows(source[1], tables)
+    if kind == "search":
+        needle = _as_text(eval_expr(source[1], {})).lower()
+        rows = []
+        for table, items in tables.items():
+            if table.startswith("_"):
+                continue
+            for row in items:
+                if any(needle in _as_text(value).lower() for value in row.values()):
+                    item = dict(row)
+                    item["_Table"] = table
+                    rows.append(item)
+        return rows
+    raise MustQLError(f"Unsupported query source '{kind}'.")
+
+
+def _union_rows(inputs: list[Any], tables: dict[str, list[dict]]) -> list[dict]:
+    rows: list[dict] = []
+    for item in inputs:
+        if item[0] == "table":
+            rows.extend(_source_rows(item, tables))
+        else:
+            rows.extend(execute(item[1], tables))
     return rows
 
 
@@ -502,10 +778,21 @@ def apply_operator(operator: Any, rows: list[dict], tables: dict[str, list[dict]
     if kind == "where":
         return [row for row in rows if _truthy(eval_expr(operator[1], row))]
     if kind == "project":
-        projected = []
+        return [{name: eval_expr(expr, row) for name, expr in operator[1]} for row in rows]
+    if kind == "project-away":
+        drop = set(operator[1])
+        return [{key: value for key, value in row.items() if key not in drop} for row in rows]
+    if kind == "project-rename":
+        renamed = []
+        mapping = {expr[1]: name for name, expr in operator[1] if expr[0] == "col"}
+        if len(mapping) != len(operator[1]):
+            raise MustQLError("project-rename expects Old = New column pairs written as New = Old.")
         for row in rows:
-            projected.append({name: eval_expr(expr, row) for name, expr in operator[1]})
-        return projected
+            next_row = {}
+            for key, value in row.items():
+                next_row[mapping.get(key, key)] = value
+            renamed.append(next_row)
+        return renamed
     if kind == "extend":
         extended = []
         for row in rows:
@@ -516,6 +803,9 @@ def apply_operator(operator: Any, rows: list[dict], tables: dict[str, list[dict]
         return extended
     if kind == "take":
         return rows[: operator[1]]
+    if kind == "top":
+        sorted_rows = apply_operator(("sort", operator[2] or []), rows, tables)
+        return sorted_rows[: operator[1]]
     if kind == "distinct":
         cols = operator[1]
         seen = set()
@@ -531,12 +821,26 @@ def apply_operator(operator: Any, rows: list[dict], tables: dict[str, list[dict]
     if kind == "sort":
         sorted_rows = list(rows)
         for col, direction in reversed(operator[1]):
-            sorted_rows.sort(key=lambda row, c=col: (row.get(c) is None, row.get(c)), reverse=direction == "desc")
+            sorted_rows.sort(
+                key=lambda row, c=col: (row.get(c) is None, row.get(c)),
+                reverse=direction == "desc",
+            )
         return sorted_rows
     if kind == "summarize":
         return _summarize(rows, operator[1], operator[2])
     if kind == "join":
         return _join(rows, operator, tables)
+    if kind == "union-op":
+        return rows + _union_rows(operator[1], tables)
+    if kind == "search-op":
+        needle = _as_text(eval_expr(operator[1], {})).lower()
+        return [
+            row
+            for row in rows
+            if any(needle in _as_text(value).lower() for value in row.values())
+        ]
+    if kind == "count":
+        return [{"Count": len(rows)}]
     raise MustQLError(f"Unsupported operator '{kind}'.")
 
 
@@ -562,6 +866,14 @@ def _summarize(rows: list[dict], aggs: list[tuple[str, str, str | None]], groups
                 result[alias] = sum(values)
             elif name == "avg":
                 result[alias] = (sum(values) / len(values)) if values else 0
+            elif name == "make_set":
+                seen = []
+                for value in values:
+                    if value not in seen:
+                        seen.append(value)
+                result[alias] = ", ".join(_as_text(value) for value in seen)
+            elif name == "make_list":
+                result[alias] = ", ".join(_as_text(value) for value in values)
             else:
                 raise MustQLError(f"Unknown aggregation '{name}'.")
         out.append(result)
@@ -569,30 +881,59 @@ def _summarize(rows: list[dict], aggs: list[tuple[str, str, str | None]], groups
 
 
 def _join(left_rows: list[dict], operator: Any, tables: dict[str, list[dict]]) -> list[dict]:
-    _, kind, subquery, left_col, right_col = operator
-    if kind not in {"inner", "leftouter"}:
-        raise MustQLError("Join kind must be inner or leftouter.")
+    _, kind, subquery, keys = operator
+    if kind not in {"inner", "leftouter", "rightouter", "fullouter", "leftanti", "rightanti"}:
+        raise MustQLError(
+            "Join kind must be inner, leftouter, rightouter, fullouter, leftanti, or rightanti."
+        )
     right_rows = execute(subquery, tables)
-    index: dict[Any, list[dict]] = {}
+    index: dict[tuple, list[dict]] = {}
     for row in right_rows:
-        index.setdefault(row.get(right_col), []).append(row)
+        index.setdefault(tuple(row.get(right) for _, right in keys), []).append(row)
     out = []
+    matched_right: set[int] = set()
     for left in left_rows:
-        matches = index.get(left.get(left_col), [])
-        if not matches and kind == "leftouter":
-            merged = dict(left)
-            out.append(merged)
+        matches = index.get(tuple(left.get(left_col) for left_col, _ in keys), [])
+        if kind == "leftanti":
+            if not matches:
+                out.append(dict(left))
+            continue
+        if kind == "rightanti":
+            for right in matches:
+                matched_right.add(id(right))
+            continue
+        if not matches and kind in {"leftouter", "fullouter"}:
+            out.append(dict(left))
+            continue
+        if not matches and kind == "rightouter":
             continue
         for right in matches:
-            merged = dict(left)
-            for key, value in right.items():
-                if key in merged and key != left_col:
-                    merged[f"{key}1"] = value
-                else:
-                    merged[key] = value
-            out.append(merged)
+            matched_right.add(id(right))
+            if kind == "rightouter" or kind in {"inner", "leftouter", "fullouter"}:
+                out.append(_merge_join(left, right, keys))
+    if kind in {"rightouter", "fullouter", "rightanti"}:
+        for right in right_rows:
+            if id(right) not in matched_right:
+                out.append(dict(right) if kind != "rightanti" else dict(right))
     return out
 
 
+def _merge_join(left: dict, right: dict, keys: list[tuple[str, str]]) -> dict:
+    merged = dict(left)
+    key_names = {left_col for left_col, _ in keys} | {right_col for _, right_col in keys}
+    for key, value in right.items():
+        if key in merged and key not in key_names:
+            merged[f"{key}1"] = value
+        else:
+            merged[key] = value
+    return merged
+
+
 def run_query(text: str, tables: dict[str, list[dict]]) -> list[dict]:
-    return execute(parse(text), tables)
+    script = parse_script(text)
+    env = {name: [dict(row) for row in rows] for name, rows in tables.items()}
+    for name, query in script.lets:
+        env[name] = execute(query, env)
+    if script.query is None:
+        raise MustQLError("Query is empty.")
+    return execute(script.query, env)

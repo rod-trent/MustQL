@@ -18,7 +18,7 @@ mustql extract path/to/repo
 
 This writes `path/to/repo/.mustql/mustql.db`. Extraction uses tree-sitter, so the target project does not need to compile.
 
-Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`.
+Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.go`, `.java`.
 
 ## 3. Query
 
@@ -58,7 +58,7 @@ mustql extract examples/vulnerable
 mustql query 'Flows | where SourceKind == "remote" | project File, Function, Path'
 ```
 
-You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`.
+You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`. You should also see a helper flow through `search_via_helper`, Go and Java call sites, and a hardcoded sample key.
 
 The sample also pins packages with public CVEs:
 

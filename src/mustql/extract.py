@@ -7,6 +7,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tree_sitter import Language, Node, Parser
+import tree_sitter_go
+import tree_sitter_java
 import tree_sitter_javascript
 import tree_sitter_python
 import tree_sitter_typescript
@@ -25,12 +27,16 @@ PY_LANGUAGE = Language(tree_sitter_python.language())
 JS_LANGUAGE = Language(tree_sitter_javascript.language())
 TS_LANGUAGE = Language(tree_sitter_typescript.language_typescript())
 TSX_LANGUAGE = Language(tree_sitter_typescript.language_tsx())
+GO_LANGUAGE = Language(tree_sitter_go.language())
+JAVA_LANGUAGE = Language(tree_sitter_java.language())
 
 PARSERS = {
     "python": Parser(PY_LANGUAGE),
     "javascript": Parser(JS_LANGUAGE),
     "typescript": Parser(TS_LANGUAGE),
     "tsx": Parser(TSX_LANGUAGE),
+    "go": Parser(GO_LANGUAGE),
+    "java": Parser(JAVA_LANGUAGE),
 }
 
 FUNCTION_TYPES = {
@@ -56,6 +62,8 @@ FUNCTION_TYPES = {
         "arrow_function",
         "generator_function_declaration",
     },
+    "go": {"function_declaration", "method_declaration"},
+    "java": {"method_declaration", "constructor_declaration"},
 }
 
 CALL_TYPES = {
@@ -63,6 +71,8 @@ CALL_TYPES = {
     "javascript": {"call_expression"},
     "typescript": {"call_expression"},
     "tsx": {"call_expression"},
+    "go": {"call_expression"},
+    "java": {"method_invocation"},
 }
 
 ASSIGN_TYPES = {
@@ -70,6 +80,44 @@ ASSIGN_TYPES = {
     "javascript": {"assignment_expression", "variable_declarator"},
     "typescript": {"assignment_expression", "variable_declarator"},
     "tsx": {"assignment_expression", "variable_declarator"},
+    "go": {"short_var_declaration", "assignment_statement"},
+    "java": {"assignment_expression", "variable_declarator"},
+}
+
+CLASS_TYPES = {
+    "python": {"class_definition"},
+    "javascript": {"class_declaration"},
+    "typescript": {"class_declaration"},
+    "tsx": {"class_declaration"},
+    "go": {"type_declaration"},
+    "java": {"class_declaration", "interface_declaration", "enum_declaration"},
+}
+
+LITERAL_TYPES = {
+    "python": {"string", "integer", "float"},
+    "javascript": {"string", "template_string", "number"},
+    "typescript": {"string", "template_string", "number"},
+    "tsx": {"string", "template_string", "number"},
+    "go": {"interpreted_string_literal", "raw_string_literal", "int_literal", "float_literal"},
+    "java": {"string_literal", "decimal_integer_literal", "decimal_floating_point_literal"},
+}
+
+COMMENT_TYPES = {
+    "python": {"comment"},
+    "javascript": {"comment"},
+    "typescript": {"comment"},
+    "tsx": {"comment"},
+    "go": {"comment"},
+    "java": {"line_comment", "block_comment"},
+}
+
+RETURN_TYPES = {
+    "python": {"return_statement"},
+    "javascript": {"return_statement"},
+    "typescript": {"return_statement"},
+    "tsx": {"return_statement"},
+    "go": {"return_statement"},
+    "java": {"return_statement"},
 }
 
 
@@ -122,6 +170,7 @@ class Extractor:
         if root.is_file():
             self._extract_file(root, root.parent)
             self._collect_dependencies(root)
+            self._finish()
             return self.result
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -130,11 +179,16 @@ class Extractor:
                 self.result.files_seen += 1
                 self._extract_file(path, root)
         self._collect_dependencies(root)
+        self._finish()
         return self.result
 
     def _collect_dependencies(self, root: Path) -> None:
         for row in collect_dependencies(root):
             self.result.add("Dependencies", row)
+
+    def _finish(self) -> None:
+        _emit_call_edges(self.result)
+        _emit_cross_function_flows(self.result)
 
     def _extract_file(self, path: Path, root: Path) -> None:
         language = LANGUAGE_BY_SUFFIX.get(path.suffix.lower())
@@ -205,15 +259,25 @@ class FileWalker:
     def walk(self, node: Node, function_id: int, function_name: str) -> None:
         if node.type in FUNCTION_TYPES[self.parser_key]:
             function_id, function_name = self._record_function(node)
+        if node.type in CLASS_TYPES[self.parser_key]:
+            self._record_class(node)
         if node.type in CALL_TYPES[self.parser_key]:
             self._record_call(node, function_id, function_name)
         if node.type in ASSIGN_TYPES[self.parser_key]:
             self._record_assignment(node, function_id, function_name)
+        if node.type in LITERAL_TYPES[self.parser_key]:
+            self._record_literal(node, function_id, function_name)
+        if node.type in COMMENT_TYPES[self.parser_key]:
+            self._record_comment(node)
+        if node.type in RETURN_TYPES[self.parser_key]:
+            self._record_return(node, function_id, function_name)
         if node.type in {"import_statement", "import_from_statement"}:
             self._record_python_import(node)
-        if node.type == "import_statement" and self.language != "python":
+        if node.type == "import_statement" and self.language not in {"python", "go", "java"}:
             self._record_js_import(node)
-        if node.type == "call_expression" and self.language != "python":
+        if node.type == "import_declaration" and self.language in {"go", "java"}:
+            self._record_mod_import(node)
+        if node.type == "call_expression" and self.language not in {"python", "go"}:
             self._record_require(node)
         for child in node.children:
             self.walk(child, function_id, function_name)
@@ -239,6 +303,8 @@ class FileWalker:
                     "required_parameter",
                     "optional_parameter",
                     "rest_pattern",
+                    "parameter_declaration",
+                    "formal_parameter",
                 }
             )
         row = {
@@ -255,11 +321,123 @@ class FileWalker:
         function_id = self.result.tables["Functions"][-1]["Id"]
         self.function_nodes[function_id] = node
         self.taint_by_function[function_id] = {}
+        self._record_parameters(node, function_id, name)
         return function_id, name
 
+    def _record_class(self, node: Node) -> None:
+        name = _text(_child_field(node, "name"), self.source) or "<anonymous>"
+        self.result.add(
+            "Classes",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "Name": name,
+                "StartLine": _line(node),
+                "EndLine": _end_line(node),
+            },
+        )
+
+    def _record_parameters(self, node: Node, function_id: int, function_name: str) -> None:
+        params_node = _child_field(node, "parameters")
+        if params_node is None:
+            return
+        index = 0
+        for child in params_node.children:
+            name = ""
+            if child.type in {"identifier", "required_parameter", "optional_parameter"}:
+                name = _text(_child_field(child, "pattern") or _child_field(child, "name") or child, self.source)
+                if child.type == "identifier":
+                    name = _text(child, self.source)
+            elif child.type in {"parameter_declaration", "formal_parameter", "typed_parameter", "default_parameter"}:
+                name = _text(_child_field(child, "name"), self.source)
+                if not name:
+                    idents = [c for c in child.children if c.type == "identifier"]
+                    name = _text(idents[-1], self.source) if idents else ""
+            if not name or name in {"(", ")", ","}:
+                continue
+            self.result.add(
+                "Parameters",
+                {
+                    "FileId": self.file_id,
+                    "File": self.file,
+                    "Language": self.language,
+                    "FunctionId": function_id,
+                    "Function": function_name,
+                    "Name": name.split(":")[0].strip(),
+                    "Index": index,
+                    "StartLine": _line(child),
+                },
+            )
+            index += 1
+
+    def _record_literal(self, node: Node, function_id: int, function_name: str) -> None:
+        text = _text(node, self.source)
+        kind = "string" if any(token in node.type for token in ("string", "template")) else "number"
+        self.result.add(
+            "Literals",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "FunctionId": function_id,
+                "Function": function_name,
+                "Kind": kind,
+                "Value": text,
+                "StartLine": _line(node),
+            },
+        )
+
+    def _record_comment(self, node: Node) -> None:
+        self.result.add(
+            "Comments",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "Text": _text(node, self.source),
+                "StartLine": _line(node),
+            },
+        )
+
+    def _record_return(self, node: Node, function_id: int, function_name: str) -> None:
+        value = _text(node, self.source)
+        self.result.add(
+            "Returns",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "FunctionId": function_id,
+                "Function": function_name,
+                "Value": value,
+                "StartLine": _line(node),
+            },
+        )
+
+    def _record_mod_import(self, node: Node) -> None:
+        text = _text(node, self.source)
+        module = text.replace("import", "", 1).replace(";", "").strip().strip('"')
+        self.result.add(
+            "Imports",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "Module": module,
+                "Name": module.split(".")[-1].split("/")[-1],
+                "Alias": "",
+                "StartLine": _line(node),
+            },
+        )
+
     def _callee_name(self, node: Node) -> str:
-        if self.language == "python":
-            return _text(_child_field(node, "function"), self.source)
+        if self.language == "java":
+            name = _text(_child_field(node, "name"), self.source)
+            obj = _child_field(node, "object")
+            if obj is not None:
+                return f"{_text(obj, self.source)}.{name}"
+            return name
         return _text(_child_field(node, "function"), self.source)
 
     def _args(self, node: Node) -> list[Node]:
@@ -341,6 +519,8 @@ class FileWalker:
         if node.type == "variable_declarator":
             return _text(_child_field(node, "name"), self.source), _child_field(node, "value")
         if node.type == "assignment_expression":
+            return _text(_child_field(node, "left"), self.source), _child_field(node, "right")
+        if node.type in {"short_var_declaration", "assignment_statement"}:
             return _text(_child_field(node, "left"), self.source), _child_field(node, "right")
         return "", None
 
@@ -636,6 +816,153 @@ class FileWalker:
             if found:
                 return found
         return None
+
+
+def _emit_call_edges(result: ExtractResult) -> None:
+    functions_by_name: dict[str, list[dict]] = {}
+    for function in result.tables["Functions"]:
+        functions_by_name.setdefault(function["Name"], []).append(function)
+    for call in result.tables["Calls"]:
+        short = str(call.get("Callee") or "").split(".")[-1]
+        candidates = functions_by_name.get(short) or []
+        same_file = [item for item in candidates if item["File"] == call["File"]]
+        target = (same_file or candidates or [None])[0]
+        result.add(
+            "CallEdges",
+            {
+                "File": call["File"],
+                "Language": call["Language"],
+                "CallerId": call["FunctionId"],
+                "Caller": call["Function"],
+                "Callee": call["Callee"],
+                "CalleeId": target["Id"] if target else 0,
+                "CalleeFile": target["File"] if target else "",
+                "StartLine": call["StartLine"],
+            },
+        )
+
+
+def _emit_cross_function_flows(result: ExtractResult) -> None:
+    params_by_fn: dict[int, list[dict]] = {}
+    for param in result.tables["Parameters"]:
+        params_by_fn.setdefault(param["FunctionId"], []).append(param)
+    sinks_by_fn: dict[int, list[dict]] = {}
+    for sink in result.tables["Sinks"]:
+        sinks_by_fn.setdefault(sink["FunctionId"], []).append(sink)
+    functions = {row["Id"]: row for row in result.tables["Functions"]}
+    sources_by_fn: dict[int, list[dict]] = {}
+    for source in result.tables["Sources"]:
+        sources_by_fn.setdefault(source["FunctionId"], []).append(source)
+    assigns_by_fn: dict[int, list[dict]] = {}
+    for assign in result.tables["Assignments"]:
+        assigns_by_fn.setdefault(assign["FunctionId"], []).append(assign)
+
+    wrappers: dict[int, list[tuple[dict, dict]]] = {}
+    for function_id, sinks in sinks_by_fn.items():
+        for sink in sinks:
+            for param in params_by_fn.get(function_id, []):
+                if param["Name"] and param["Name"] in str(sink.get("Text") or ""):
+                    wrappers.setdefault(function_id, []).append((param, sink))
+
+    existing = {
+        (row["File"], row["Function"], row["SinkCall"], row["Path"])
+        for row in result.tables["Flows"]
+    }
+    for edge in result.tables["CallEdges"]:
+        callee_id = edge.get("CalleeId") or 0
+        if not callee_id or callee_id not in wrappers:
+            continue
+        caller_id = edge.get("CallerId") or 0
+        tainted_names = _tainted_names(caller_id, sources_by_fn, assigns_by_fn)
+        call = next(
+            (
+                row
+                for row in result.tables["Calls"]
+                if row["FunctionId"] == caller_id
+                and row["Callee"] == edge["Callee"]
+                and row["StartLine"] == edge["StartLine"]
+            ),
+            None,
+        )
+        if call is None:
+            continue
+        call_text = str(call.get("Text") or "")
+        if not any(name and name in call_text for name in tainted_names):
+            continue
+        source = next(
+            (
+                item
+                for item in sources_by_fn.get(caller_id, [])
+                if item["Name"] in tainted_names or item["Name"] in call_text
+            ),
+            None,
+        )
+        if source is None:
+            assigned = next(
+                (
+                    item
+                    for item in assigns_by_fn.get(caller_id, [])
+                    if item["Target"] in tainted_names and classify_source(str(item.get("Value") or ""))
+                ),
+                None,
+            )
+            if assigned is None:
+                continue
+            source_kind = classify_source(str(assigned.get("Value") or "")) or "remote"
+            source_name = assigned["Target"]
+            start_line = assigned["StartLine"]
+        else:
+            source_kind = source["Kind"]
+            source_name = source["Name"]
+            start_line = source["StartLine"]
+        caller = functions.get(caller_id) or {}
+        for param, sink in wrappers[callee_id]:
+            path = f"{source_name} -> {edge['Callee']}({param['Name']}) -> {sink['Callee']}"
+            key = (call["File"], call["Function"], sink["Callee"].split(".")[-1], path)
+            if key in existing:
+                continue
+            existing.add(key)
+            result.add(
+                "Flows",
+                {
+                    "FileId": call["FileId"],
+                    "File": call["File"],
+                    "Language": call["Language"],
+                    "FunctionId": caller_id,
+                    "Function": call["Function"] or caller.get("Name") or "",
+                    "SourceKind": source_kind,
+                    "Source": source_name,
+                    "SinkKind": sink["Kind"],
+                    "SinkCall": str(sink["Callee"]).split(".")[-1],
+                    "Sanitized": False,
+                    "StartLine": start_line,
+                    "SinkLine": sink["StartLine"],
+                    "Path": path,
+                },
+            )
+
+
+def _tainted_names(
+    function_id: int,
+    sources_by_fn: dict[int, list[dict]],
+    assigns_by_fn: dict[int, list[dict]],
+) -> set[str]:
+    names: set[str] = set()
+    for source in sources_by_fn.get(function_id, []):
+        names.add(str(source.get("Name") or ""))
+    changed = True
+    while changed:
+        changed = False
+        for assign in assigns_by_fn.get(function_id, []):
+            target = str(assign.get("Target") or "")
+            value = str(assign.get("Value") or "")
+            if not target:
+                continue
+            if classify_source(value) or any(name and name in value for name in names):
+                if target not in names:
+                    names.add(target)
+                    changed = True
+    return names
 
 
 def extract(path: str | Path) -> ExtractResult:

@@ -2,7 +2,7 @@
 
 MustQL has these layers.
 
-1. **Extract.** tree-sitter parsers walk Python, JavaScript, and TypeScript and emit shared tables. Manifests become `Dependencies`.
+1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, and Java and emit shared tables. Manifests become `Dependencies`. Call edges and helper flows are resolved after the walk.
 2. **Store.** Tables are written to a local SQLite database.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
 4. **Packs.** Saved queries produce findings and SARIF.
@@ -33,14 +33,15 @@ Language adapters map each syntax onto the same columns. A query written against
 
 ## Flow tracking
 
-The current engine tracks taint inside one function:
+The current engine tracks taint inside one function, then adds one helper hop:
 
 1. A modeled source marks a value.
 2. Assignments carry that mark forward.
 3. A modeled sanitizer marks the value as sanitized.
 4. A modeled sink with a tainted argument emits a `Flows` row.
+5. If a tainted argument is passed to another function whose parameter reaches a sink, MustQL emits a cross-function `Flows` row.
 
-This is enough to hunt the sample app and many local bugs. It is not a whole-program dataflow engine.
+This is enough to hunt the sample app, helper wrappers, and many local bugs. It is not a whole-program dataflow engine.
 
 ## AI
 

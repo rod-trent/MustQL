@@ -31,6 +31,16 @@ SOURCE_NAMES: dict[str, str] = {
     "location.search": "remote",
     "document.URL": "remote",
     "window.location": "remote",
+    "request.getParameter": "remote",
+    "request.getHeader": "remote",
+    "request.getQueryString": "remote",
+    "getParameter": "remote",
+    "r.URL.Query": "remote",
+    "r.FormValue": "remote",
+    "r.URL.Query.Get": "remote",
+    "c.Query": "remote",
+    "c.Param": "remote",
+    "c.PostForm": "remote",
 }
 
 # Call names that are sensitive operations.
@@ -57,6 +67,26 @@ SINK_NAMES: dict[str, str] = {
     "child_process.spawn": "command",
     "execSync": "command",
     "document.write": "html",
+    "innerHTML": "html",
+    "outerHTML": "html",
+    "insertAdjacentHTML": "html",
+    "open": "path",
+    "os.Open": "path",
+    "ioutil.ReadFile": "path",
+    "os.ReadFile": "path",
+    "fs.readFile": "path",
+    "fs.readFileSync": "path",
+    "send_file": "path",
+    "sendFile": "path",
+    "requests.get": "ssrf",
+    "requests.post": "ssrf",
+    "urllib.request.urlopen": "ssrf",
+    "http.Get": "ssrf",
+    "http.Post": "ssrf",
+    "fetch": "ssrf",
+    "axios.get": "ssrf",
+    "Runtime.exec": "command",
+    "exec": "command",
 }
 
 SANITIZER_NAMES: set[str] = {
@@ -95,6 +125,8 @@ LANGUAGE_BY_SUFFIX: dict[str, str] = {
     ".cjs": "javascript",
     ".ts": "typescript",
     ".tsx": "typescript",
+    ".go": "go",
+    ".java": "java",
 }
 
 
@@ -116,6 +148,10 @@ def classify_source(name: str) -> str | None:
 def classify_sink(name: str, language: str | None = None) -> str | None:
     short = name.split(".")[-1]
     if language in {"javascript", "typescript"} and short in {"exec", "execSync", "spawn"}:
+        return "command"
+    if language == "java" and short in {"exec", "execve"}:
+        return "command"
+    if language == "go" and short in {"Command", "CommandContext"}:
         return "command"
     if language == "python" and short in {"eval", "exec"}:
         return "code"
