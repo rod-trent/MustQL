@@ -12,7 +12,7 @@ Flows
 | project File, Function, Source, SinkCall, Path
 ```
 
-The engine is AI-free. Extraction, queries, packs, SARIF, and SIEM export all run locally. An optional review layer can draft a query or commentary; findings still come from the engine.
+The engine is AI-free. Extraction, queries, packs, SARIF, and SIEM export all run locally. Findings can go to Splunk, Microsoft Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook or syslog collector. An optional review layer can draft a query or commentary; findings still come from the engine.
 
 ## Install
 
@@ -66,7 +66,9 @@ mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine
 - Supports parameterized query functions such as `fn RemoteTo(kind)`
 - Records HTTP `Routes` and hunts handlers that reach a sink with no modeled guard
 - Tracks field-sensitive flows, query-time `flow`, branches, guards, and CVE reachability
-- Supports CI SARIF, baselines, suppressions, repo packs, and SIEM export
+- Supports CI SARIF, baselines, suppressions, and repo packs
+- Emits table, JSON, CSV, SARIF, CEF, LEEF, OCSF, ECS, syslog, and HEC
+- Sends findings to Splunk, Microsoft Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook or syslog collector
 
 ## Docs
 
