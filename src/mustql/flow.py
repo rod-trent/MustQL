@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from mustql.match import mentions
 from mustql.models import classify_source
 
 
@@ -22,7 +23,7 @@ def emit_resolved_local_flows(result: Any) -> None:
             continue
         tainted = _tainted_names(function_id, sources_by_fn, assigns_by_fn, set())
         text = str(sink.get("Text") or "")
-        hit = next((name for name in tainted if name and name in text), None)
+        hit = next((name for name in tainted if mentions(name, text)), None)
         if not hit:
             continue
         source = next(iter(sources_by_fn.get(function_id, [])), None)
@@ -62,6 +63,7 @@ def emit_program_flows(result: Any) -> None:
     assigns_by_fn = _group(result.tables["Assignments"], "FunctionId")
     returns_by_fn = _group(result.tables["Returns"], "FunctionId")
     calls_by_fn = _group(result.tables["Calls"], "FunctionId")
+    args_by_call = _group(result.tables["Arguments"], "CallId")
     edges = result.tables["CallEdges"]
 
     returning_source: dict[int, dict] = {}
@@ -73,7 +75,7 @@ def emit_program_flows(result: Any) -> None:
         for ret in returns_by_fn.get(function_id, []):
             value = str(ret.get("Value") or "")
             source_kind = classify_source(value)
-            if source_kind or any(name and name in value for name in tainted):
+            if source_kind or any(mentions(name, value) for name in tainted):
                 source = next(iter(sources_by_fn.get(function_id, [])), None)
                 returning_source[function_id] = {
                     "Kind": source["Kind"] if source else (source_kind or "remote"),
@@ -81,12 +83,12 @@ def emit_program_flows(result: Any) -> None:
                     "StartLine": ret["StartLine"],
                 }
             for param in params_by_fn.get(function_id, []):
-                if param["Name"] and param["Name"] in value:
+                if param["Name"] and mentions(param["Name"], value):
                     returning_param.setdefault(function_id, []).append(param)
         for sink in sinks_by_fn.get(function_id, []):
             text = str(sink.get("Text") or "")
             for param in params_by_fn.get(function_id, []):
-                if param["Name"] and param["Name"] in text:
+                if param["Name"] and mentions(param["Name"], text):
                     param_sinks.setdefault(function_id, []).append((param, sink))
 
     extra_taint: dict[int, set[str]] = {fid: set() for fid in functions}
@@ -112,8 +114,13 @@ def emit_program_flows(result: Any) -> None:
             tainted = _tainted_names(
                 caller_id, sources_by_fn, assigns_by_fn, extra_taint.get(caller_id, set())
             )
-            call_text = str(call.get("Text") or "")
-            passed = [name for name in tainted if name and name in call_text]
+            call_args = args_by_call.get(call.get("Id") or 0, [])
+            passed_indexes = _tainted_indexes(call_args, tainted)
+            passed = [
+                name
+                for name in tainted
+                if name and any(mentions(name, str(arg.get("Value") or "")) for arg in call_args)
+            ]
 
             if callee_id in returning_source:
                 assigned = _assigned_from_call(assigns_by_fn.get(caller_id, []), call)
@@ -123,7 +130,7 @@ def emit_program_flows(result: Any) -> None:
                     changed = True
                 if assigned:
                     for sink in sinks_by_fn.get(caller_id, []):
-                        if assigned in str(sink.get("Text") or ""):
+                        if mentions(assigned, str(sink.get("Text") or "")):
                             meta = returning_source[callee_id]
                             path = f"{meta['Name']} -> {edge['Callee']}() -> {assigned} -> {sink['Callee']}"
                             if _add_flow(result, existing, call, sink, meta, path):
@@ -137,12 +144,16 @@ def emit_program_flows(result: Any) -> None:
             if source_meta is None:
                 continue
             for param, sink in param_sinks.get(callee_id, []):
+                if param.get("Index") not in passed_indexes:
+                    continue
                 path = (
                     f"{source_meta['Name']} -> {edge['Callee']}({param['Name']}) -> {sink['Callee']}"
                 )
                 if _add_flow(result, existing, call, sink, source_meta, path):
                     changed = True
             for param in returning_param.get(callee_id, []):
+                if param.get("Index") not in passed_indexes:
+                    continue
                 assigned = _assigned_from_call(assigns_by_fn.get(caller_id, []), call)
                 if assigned and assigned not in extra_taint[caller_id]:
                     extra_taint[caller_id].add(assigned)
@@ -150,7 +161,7 @@ def emit_program_flows(result: Any) -> None:
                     changed = True
                 if assigned:
                     for sink in sinks_by_fn.get(caller_id, []):
-                        if assigned in str(sink.get("Text") or ""):
+                        if mentions(assigned, str(sink.get("Text") or "")):
                             path = (
                                 f"{source_meta['Name']} -> {edge['Callee']}({param['Name']}) "
                                 f"-> {assigned} -> {sink['Callee']}"
@@ -168,9 +179,14 @@ def emit_program_flows(result: Any) -> None:
                 if inner_call is None:
                     continue
                 callee_params = {p["Name"] for p in params_by_fn.get(callee_id, [])}
-                if not any(name and name in str(inner_call.get("Text") or "") for name in callee_params):
+                inner_indexes = _tainted_indexes(
+                    args_by_call.get(inner_call.get("Id") or 0, []), callee_params
+                )
+                if not inner_indexes:
                     continue
                 for param, sink in param_sinks[inner_id]:
+                    if param.get("Index") not in inner_indexes:
+                        continue
                     path = (
                         f"{source_meta['Name']} -> {edge['Callee']} -> "
                         f"{inner['Callee']}({param['Name']}) -> {sink['Callee']}"
@@ -201,11 +217,19 @@ def _tainted_names(
         for assign in assigns_by_fn.get(function_id, []):
             target = str(assign.get("Target") or "")
             value = str(assign.get("Value") or "")
-            if target and (classify_source(value) or any(name and name in value for name in names)):
+            if target and (classify_source(value) or any(mentions(name, value) for name in names)):
                 if target not in names:
                     names.add(target)
                     changed = True
     return names
+
+
+def _tainted_indexes(args: list[dict], names: set[str]) -> set[int]:
+    found: set[int] = set()
+    for arg in args:
+        if any(mentions(name, str(arg.get("Value") or "")) for name in names):
+            found.add(int(arg.get("Index") or 0))
+    return found
 
 
 def _matching_call(calls: list[dict], edge: dict) -> dict | None:

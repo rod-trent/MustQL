@@ -97,6 +97,16 @@ Calls
 
 Aggregations: `count()`, `dcount(Column)`, `min`, `max`, `sum`, `avg`, `make_set`, `make_list`.
 
+### graph
+
+```mustql
+Functions
+| where Name == "search_deep"
+| graph Caller to Callee depth 4
+```
+
+`graph` walks `CallEdges` from the current rows and returns `Start`, `End`, `Depth`, and `Path`. The default walk is `Caller` to `Callee` with depth 8.
+
 ### sort, top, take, count, distinct
 
 ```mustql

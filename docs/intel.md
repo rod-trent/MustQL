@@ -6,7 +6,7 @@ The engine stays AI-free. CVE matching uses public OSV records and any local int
 
 ## What gets checked
 
-1. **Dependencies.** MustQL reads `requirements.txt`, `pyproject.toml`, `Pipfile`, `package.json`, and `package-lock.json`.
+1. **Dependencies.** MustQL reads Python, npm, Go, Maven, Gradle, NuGet, RubyGems, and Composer manifests and lockfiles.
 2. **OSV.** Each package and version is queried against [OSV.dev](https://osv.dev), which aggregates CVE, GHSA, and ecosystem advisories.
 3. **Local intel.** A JSON file can add advisories, blocked packages, and import indicators. This is the offline and air-gapped path.
 4. **CWE mapping.** Code findings from the security pack are tagged with CWE IDs such as `CWE-78` and `CWE-89`.

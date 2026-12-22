@@ -54,6 +54,21 @@ def search_cross_file():
     return sink_eval(q)
 
 
+def run_eval_pair(code, note):
+    print(note)
+    return eval(code)
+
+
+def search_wrong_arg():
+    q = request.args.get("q")
+    return run_eval_pair("1+1", q)
+
+
+def search_right_arg():
+    q = request.args.get("q")
+    return run_eval_pair(q, "ok")
+
+
 def safe_search():
     q = request.args.get("q")
     cleaned = html.escape(q)

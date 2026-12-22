@@ -1,0 +1,6 @@
+sources:
+  read_user_value: remote
+sinks:
+  run_user_code: code
+sanitizers:
+  - scrub_user_value

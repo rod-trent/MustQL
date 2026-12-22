@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import tomllib
+from pathlib import Path
+
 # Callee or dotted name fragments that introduce external data.
 SOURCE_NAMES: dict[str, str] = {
     "input": "local",
@@ -153,6 +157,88 @@ LANGUAGE_BY_SUFFIX: dict[str, str] = {
     ".cxx": "cpp",
     ".hpp": "cpp",
 }
+
+
+_DEFAULT_SOURCES = dict(SOURCE_NAMES)
+_DEFAULT_SINKS = dict(SINK_NAMES)
+_DEFAULT_SANITIZERS = set(SANITIZER_NAMES)
+
+MODEL_FILES = (
+    "mustql.yaml",
+    "mustql.yml",
+    "mustql.toml",
+    "mustql.json",
+    ".mustql/models.yaml",
+    ".mustql/models.yml",
+    ".mustql/models.toml",
+    ".mustql/models.json",
+)
+
+
+def reset_models() -> None:
+    SOURCE_NAMES.clear()
+    SOURCE_NAMES.update(_DEFAULT_SOURCES)
+    SINK_NAMES.clear()
+    SINK_NAMES.update(_DEFAULT_SINKS)
+    SANITIZER_NAMES.clear()
+    SANITIZER_NAMES.update(_DEFAULT_SANITIZERS)
+
+
+def load_repo_models(root: Path) -> Path | None:
+    reset_models()
+    base = root if root.is_dir() else root.parent
+    for relative in MODEL_FILES:
+        path = base / relative
+        if path.exists():
+            apply_models(_read_model_file(path))
+            return path
+    return None
+
+
+def apply_models(data: dict) -> None:
+    for name, kind in (data.get("sources") or {}).items():
+        SOURCE_NAMES[str(name)] = str(kind or "remote")
+    for name, kind in (data.get("sinks") or {}).items():
+        SINK_NAMES[str(name)] = str(kind or "code")
+    sanitizers = data.get("sanitizers") or []
+    if isinstance(sanitizers, dict):
+        sanitizers = list(sanitizers)
+    for name in sanitizers:
+        SANITIZER_NAMES.add(str(name))
+
+
+def _read_model_file(path: Path) -> dict:
+    text = path.read_text(encoding="utf-8")
+    suffix = path.suffix.lower()
+    if suffix == ".json":
+        data = json.loads(text)
+        return data if isinstance(data, dict) else {}
+    if suffix == ".toml":
+        return tomllib.loads(text)
+    return _parse_simple_yaml(text)
+
+
+def _parse_simple_yaml(text: str) -> dict:
+    data: dict = {"sources": {}, "sinks": {}, "sanitizers": []}
+    section = ""
+    for raw in text.splitlines():
+        line = raw.split("#", 1)[0].rstrip()
+        if not line.strip():
+            continue
+        if not line.startswith(" ") and line.endswith(":"):
+            section = line[:-1].strip()
+            continue
+        stripped = line.strip()
+        if section in {"sources", "sinks"} and ":" in stripped:
+            name, value = stripped.split(":", 1)
+            data[section][name.strip().strip("\"'")] = value.strip().strip("\"'") or "remote"
+        elif section == "sanitizers":
+            item = stripped[1:].strip() if stripped.startswith("-") else stripped
+            if ":" in item:
+                item = item.split(":", 1)[0]
+            if item:
+                data["sanitizers"].append(item.strip("\"'"))
+    return data
 
 
 def classify_source(name: str) -> str | None:

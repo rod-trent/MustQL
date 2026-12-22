@@ -19,12 +19,15 @@ import tree_sitter_ruby
 import tree_sitter_typescript
 
 from mustql.deps import collect_dependencies
+from mustql.match import mentions
 from mustql.models import (
     LANGUAGE_BY_SUFFIX,
     SKIP_DIRS,
     classify_sink,
     classify_source,
     is_sanitizer,
+    load_repo_models,
+    reset_models,
 )
 from mustql.schema import TABLES
 
@@ -217,6 +220,13 @@ class Extractor:
 
     def extract_path(self, root: Path) -> ExtractResult:
         root = root.resolve()
+        load_repo_models(root if root.is_dir() else root.parent)
+        try:
+            return self._extract_loaded(root)
+        finally:
+            reset_models()
+
+    def _extract_loaded(self, root: Path) -> ExtractResult:
         if root.is_file():
             self._extract_file(root, root.parent)
             self._collect_dependencies(root)
@@ -622,6 +632,23 @@ class FileWalker:
                 "Text": _text(node, self.source),
             },
         )
+        call_id = self.result.tables["Calls"][-1]["Id"]
+        for index, arg in enumerate(args):
+            self.result.add(
+                "Arguments",
+                {
+                    "FileId": self.file_id,
+                    "File": self.file,
+                    "Language": self.language,
+                    "FunctionId": function_id,
+                    "Function": function_name,
+                    "CallId": call_id,
+                    "Callee": callee,
+                    "Index": index,
+                    "Value": _text(arg, self.source),
+                    "StartLine": _line(arg),
+                },
+            )
         source_kind = classify_source(callee)
         if source_kind:
             self.result.add(
@@ -991,11 +1018,11 @@ def _emit_call_edges(result: ExtractResult) -> None:
     functions_by_name: dict[str, list[dict]] = {}
     for function in result.tables["Functions"]:
         functions_by_name.setdefault(function["Name"], []).append(function)
+    imports_by_file: dict[str, list[dict]] = {}
+    for row in result.tables["Imports"]:
+        imports_by_file.setdefault(row["File"], []).append(row)
     for call in result.tables["Calls"]:
-        short = str(call.get("ResolvedCallee") or call.get("Callee") or "").split(".")[-1]
-        candidates = functions_by_name.get(short) or []
-        same_file = [item for item in candidates if item["File"] == call["File"]]
-        target = (same_file or candidates or [None])[0]
+        target, match = _resolve_call_target(call, functions_by_name, imports_by_file)
         result.add(
             "CallEdges",
             {
@@ -1006,9 +1033,73 @@ def _emit_call_edges(result: ExtractResult) -> None:
                 "Callee": call["Callee"],
                 "CalleeId": target["Id"] if target else 0,
                 "CalleeFile": target["File"] if target else "",
+                "Match": match,
                 "StartLine": call["StartLine"],
             },
         )
+
+
+def _resolve_call_target(
+    call: dict,
+    functions_by_name: dict[str, list[dict]],
+    imports_by_file: dict[str, list[dict]],
+) -> tuple[dict | None, str]:
+    resolved = str(call.get("ResolvedCallee") or call.get("Callee") or "")
+    short = resolved.split(".")[-1]
+    candidates = list(functions_by_name.get(short) or [])
+    if not candidates:
+        return None, ""
+    same_lang = [item for item in candidates if item.get("Language") == call.get("Language")]
+    pool = same_lang or candidates
+    hints = _module_hints(call, resolved, imports_by_file.get(call["File"], []))
+    imported = [item for item in pool if _file_matches_hints(item["File"], hints)]
+    if imported:
+        return imported[0], "import"
+    same_file = [item for item in pool if item["File"] == call["File"]]
+    if same_file:
+        return same_file[0], "same-file"
+    receiver = resolved.split(".")[0] if "." in resolved else ""
+    if receiver in {"self", "this", "cls"}:
+        same_file = [item for item in pool if item["File"] == call["File"]]
+        if same_file:
+            return same_file[0], "same-file"
+    return pool[0], "name"
+
+
+def _module_hints(call: dict, resolved: str, imports: list[dict]) -> set[str]:
+    hints: set[str] = set()
+    if "." in resolved:
+        hints.add(resolved.split(".")[0].lower())
+        hints.add(resolved.rsplit(".", 1)[0].lower())
+    callee = str(call.get("Callee") or "")
+    short = callee.split(".")[-1]
+    for row in imports:
+        names = {
+            str(row.get("Alias") or "").lower(),
+            str(row.get("Name") or "").lower(),
+            str(row.get("Module") or "").split(".")[-1].split("/")[-1].lower(),
+        }
+        if short.lower() in names or callee.split(".")[0].lower() in names:
+            module = str(row.get("Module") or row.get("Name") or "")
+            if module:
+                hints.add(module.lower())
+                hints.add(module.split(".")[-1].split("/")[-1].lower())
+    return {item for item in hints if item}
+
+
+def _file_matches_hints(path: str, hints: set[str]) -> bool:
+    lowered = path.lower().replace("\\", "/")
+    stem = Path(lowered).stem
+    parts = set(Path(lowered).with_suffix("").parts)
+    for hint in hints:
+        token = hint.replace(".", "/").strip("/")
+        if not token:
+            continue
+        if stem == token or token in parts or lowered.endswith(token + Path(lowered).suffix):
+            return True
+        if token.replace("/", ".") in lowered.replace("/", "."):
+            return True
+    return False
 
 
 def _emit_cross_function_flows(result: ExtractResult) -> None:
@@ -1030,7 +1121,7 @@ def _emit_cross_function_flows(result: ExtractResult) -> None:
     for function_id, sinks in sinks_by_fn.items():
         for sink in sinks:
             for param in params_by_fn.get(function_id, []):
-                if param["Name"] and param["Name"] in str(sink.get("Text") or ""):
+                if param["Name"] and mentions(param["Name"], str(sink.get("Text") or "")):
                     wrappers.setdefault(function_id, []).append((param, sink))
 
     existing = {
@@ -1055,8 +1146,8 @@ def _emit_cross_function_flows(result: ExtractResult) -> None:
         )
         if call is None:
             continue
-        call_text = str(call.get("Text") or "")
-        if not any(name and name in call_text for name in tainted_names):
+        passed_indexes = _tainted_arg_indexes(result, call, tainted_names)
+        if not passed_indexes:
             continue
         source = next(
             (
@@ -1086,6 +1177,8 @@ def _emit_cross_function_flows(result: ExtractResult) -> None:
             start_line = source["StartLine"]
         caller = functions.get(caller_id) or {}
         for param, sink in wrappers[callee_id]:
+            if param.get("Index") not in passed_indexes:
+                continue
             path = f"{source_name} -> {edge['Callee']}({param['Name']}) -> {sink['Callee']}"
             key = (call["File"], call["Function"], sink["Callee"].split(".")[-1], path)
             if key in existing:
@@ -1111,6 +1204,20 @@ def _emit_cross_function_flows(result: ExtractResult) -> None:
             )
 
 
+def _tainted_arg_indexes(result: ExtractResult, call: dict, names: set[str]) -> set[int]:
+    args = [row for row in result.tables["Arguments"] if row.get("CallId") == call.get("Id")]
+    if args:
+        return {
+            int(row.get("Index") or 0)
+            for row in args
+            if any(mentions(name, str(row.get("Value") or "")) for name in names)
+        }
+    text = str(call.get("Text") or "")
+    if any(mentions(name, text) for name in names):
+        return {0}
+    return set()
+
+
 def _tainted_names(
     function_id: int,
     sources_by_fn: dict[int, list[dict]],
@@ -1127,7 +1234,7 @@ def _tainted_names(
             value = str(assign.get("Value") or "")
             if not target:
                 continue
-            if classify_source(value) or any(name and name in value for name in names):
+            if classify_source(value) or any(mentions(name, value) for name in names):
                 if target not in names:
                     names.add(target)
                     changed = True

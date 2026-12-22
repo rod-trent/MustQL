@@ -1,0 +1,9 @@
+{
+  "packages": [
+    {
+      "name": "twig/twig",
+      "version": "v1.42.0"
+    }
+  ],
+  "packages-dev": []
+}

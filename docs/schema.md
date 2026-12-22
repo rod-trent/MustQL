@@ -9,6 +9,7 @@ Every supported language is extracted into the same tables. Queries target these
 | `Classes` | One class or type declaration |
 | `Parameters` | One function parameter |
 | `Calls` | One call site, including the resolved callee |
+| `Arguments` | One call argument |
 | `CallEdges` | A resolved caller-to-callee edge |
 | `Imports` | One import or `require` |
 | `Assignments` | One assignment |
@@ -44,9 +45,15 @@ Every supported language is extracted into the same tables. Queries target these
 
 `ResolvedCallee` is the call name after import aliases such as `eval as run_code`.
 
+## Arguments
+
+`Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `CallId`, `Callee`, `Index`, `Value`, `StartLine`
+
 ## CallEdges
 
-`Id`, `File`, `Language`, `CallerId`, `Caller`, `Callee`, `CalleeId`, `CalleeFile`, `StartLine`
+`Id`, `File`, `Language`, `CallerId`, `Caller`, `Callee`, `CalleeId`, `CalleeFile`, `Match`, `StartLine`
+
+`Match` is `import`, `same-file`, or `name`.
 
 ## Imports
 

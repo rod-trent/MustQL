@@ -54,6 +54,10 @@ KEYWORDS = {
     "avg",
     "make_set",
     "make_list",
+    "graph",
+    "from",
+    "to",
+    "depth",
 }
 
 
@@ -283,6 +287,7 @@ class Parser:
                 "union",
                 "search",
                 "count",
+                "graph",
             }:
                 cols = self._ident_list()
             return ("distinct", cols)
@@ -292,7 +297,26 @@ class Parser:
             return ("search-op", self._primary())
         if op == "count":
             return ("count",)
+        if op == "graph":
+            return self._graph()
         raise MustQLError(f"Unknown operator '{token.value}' at position {token.pos}.")
+
+    def _graph(self) -> Any:
+        from_col = "Caller"
+        to_col = "Callee"
+        depth = 8
+        if self._check_keyword("from"):
+            self._advance()
+            from_col = self._expect_ident("a graph start column")
+        elif self._check("IDENT") and self._current().value.lower() not in {"to", "depth"}:
+            from_col = self._advance().value
+        if self._check_keyword("to"):
+            self._advance()
+            to_col = self._expect_ident("a graph end column")
+        if self._check_keyword("depth"):
+            self._advance()
+            depth = int(float(self._expect("NUMBER", "a graph depth").value))
+        return ("graph", from_col, to_col, depth)
 
     def _join(self) -> Any:
         kind = "inner"
@@ -841,6 +865,8 @@ def apply_operator(operator: Any, rows: list[dict], tables: dict[str, list[dict]
         ]
     if kind == "count":
         return [{"Count": len(rows)}]
+    if kind == "graph":
+        return _graph(rows, tables, operator[1], operator[2], operator[3])
     raise MustQLError(f"Unsupported operator '{kind}'.")
 
 
@@ -927,6 +953,63 @@ def _merge_join(left: dict, right: dict, keys: list[tuple[str, str]]) -> dict:
         else:
             merged[key] = value
     return merged
+
+
+def _graph(
+    rows: list[dict],
+    tables: dict[str, list[dict]],
+    from_col: str,
+    to_col: str,
+    depth: int,
+) -> list[dict]:
+    edge_rows = list(tables.get("CallEdges") or [])
+    if not edge_rows:
+        edge_rows = rows
+    elif rows and from_col in rows[0] and to_col in rows[0] and not tables.get("CallEdges"):
+        edge_rows = rows
+    adjacency: dict[str, list[str]] = {}
+    for edge in edge_rows:
+        start = _as_text(edge.get(from_col) or edge.get("Caller") or edge.get("Name"))
+        end = _as_text(edge.get(to_col) or edge.get("Callee"))
+        if not start or not end:
+            continue
+        adjacency.setdefault(start, [])
+        if end not in adjacency[start]:
+            adjacency[start].append(end)
+    starts: list[str] = []
+    for row in rows:
+        value = row.get(from_col) or row.get("Name") or row.get("Caller") or row.get("Function")
+        text = _as_text(value)
+        if text and text not in starts:
+            starts.append(text)
+    if not starts:
+        starts = list(adjacency)
+    out = []
+    seen_paths: set[tuple[str, str, str]] = set()
+    for start in starts:
+        queue = [(start, [start], 0)]
+        visited = {start}
+        while queue:
+            node, path, dist = queue.pop(0)
+            if dist >= depth:
+                continue
+            for nxt in adjacency.get(node, []):
+                next_path = path + [nxt]
+                key = (start, nxt, " -> ".join(next_path))
+                if key not in seen_paths:
+                    seen_paths.add(key)
+                    out.append(
+                        {
+                            "Start": start,
+                            "End": nxt,
+                            "Depth": dist + 1,
+                            "Path": " -> ".join(next_path),
+                        }
+                    )
+                if nxt not in visited:
+                    visited.add(nxt)
+                    queue.append((nxt, next_path, dist + 1))
+    return out
 
 
 def run_query(text: str, tables: dict[str, list[dict]]) -> list[dict]:

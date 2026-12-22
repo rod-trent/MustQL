@@ -42,15 +42,16 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.6 does
+## What version 0.7 does
 
-- Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ into tables such as `Files`, `Functions`, `Classes`, `Parameters`, `Calls`, `CallEdges`, `Literals`, `Flows`, `Dependencies`, and `Threats`
-- Resolves import aliases onto `Calls.ResolvedCallee`
-- Tracks helper, return, multi-hop, and cross-file source-to-sink flows
+- Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ into shared tables, including `Arguments` and `CallEdges`
+- Reads Python, npm, Go, Maven, Gradle, NuGet, RubyGems, and Composer manifests
+- Resolves import aliases and prefers imported or same-file callees
+- Tracks argument-aware helper, return, multi-hop, and cross-file flows
+- Loads repo-local sources, sinks, and sanitizers from `mustql.yaml`
+- Walks the call graph with `graph Caller to Callee`
 - Matches dependencies against CVEs and marks whether the package is imported or called
-- Ships a security pack for injection, helper flows, secrets, path, HTML, and outbound-request sinks
-- Emits table, JSON, CSV, SARIF, CEF, LEEF, OCSF, ECS, syslog, and HEC
-- Sends findings to Splunk, Microsoft Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook/syslog collector
+- Ships a security pack, SARIF, and SIEM export, including CrowdStrike Falcon Next-Gen SIEM
 - Offers `mustql review` for an engine-backed summary, with optional AI that can draft a query
 
 ## Docs
