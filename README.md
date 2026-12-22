@@ -32,6 +32,7 @@ mustql intel update
 mustql scan --intel
 mustql scan --format cef --out findings.cef
 mustql scan --send webhook --url https://siem.example/ingest
+mustql scan --send crowdstrike
 ```
 
 On Windows PowerShell, keep the query in single quotes:
@@ -40,14 +41,14 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.3 does
+## What version 0.4 does
 
 - Extracts Python, JavaScript, and TypeScript into tables: `Files`, `Functions`, `Calls`, `Imports`, `Assignments`, `Sources`, `Sinks`, `Sanitizers`, `Flows`, `Dependencies`, `Threats`
 - Runs a KQL-inspired pipeline language
 - Ships a security pack for remote-to-eval, command, and SQL flows
 - Matches dependencies and imports against CVEs and threat intelligence, including older and newly published advisories
-- Emits table, JSON, CSV, SARIF, CEF, LEEF, OCSF, ECS, and syslog
-- Sends findings to Splunk, Microsoft Sentinel, Elastic, QRadar, or any webhook/syslog collector
+- Emits table, JSON, CSV, SARIF, CEF, LEEF, OCSF, ECS, syslog, and HEC
+- Sends findings to Splunk, Microsoft Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook/syslog collector
 
 Flow tracking is intra-function. It follows assignments inside one function. It does not yet trace across function or file boundaries.
 

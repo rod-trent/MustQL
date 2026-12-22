@@ -13,8 +13,28 @@ from urllib import error, request
 
 from mustql import __version__
 
-FORMATS = ("json", "ndjson", "cef", "leef", "ocsf", "ecs", "syslog", "sarif")
-DESTINATIONS = ("file", "webhook", "syslog", "splunk", "elastic", "sentinel", "qradar")
+FORMATS = ("json", "ndjson", "cef", "leef", "ocsf", "ecs", "syslog", "sarif", "hec")
+DESTINATIONS = (
+    "file",
+    "webhook",
+    "syslog",
+    "splunk",
+    "elastic",
+    "sentinel",
+    "qradar",
+    "crowdstrike",
+)
+
+CROWDSTRIKE_INGEST_HOSTS = {
+    "us-1": "ingest.us-1.crowdstrike.com",
+    "us1": "ingest.us-1.crowdstrike.com",
+    "us-2": "ingest.us-2.crowdstrike.com",
+    "us2": "ingest.us-2.crowdstrike.com",
+    "eu-1": "ingest.eu-1.crowdstrike.com",
+    "eu1": "ingest.eu-1.crowdstrike.com",
+    "us-gov-1": "ingest.laggar.gcw.crowdstrike.com",
+    "usgov1": "ingest.laggar.gcw.crowdstrike.com",
+}
 
 SEVERITY_ID = {
     "note": 1,
@@ -92,6 +112,8 @@ def render_events(events: list[dict], fmt: str) -> str:
         return json.dumps([to_ecs(event) for event in events], indent=2, default=str)
     if fmt == "syslog":
         return "\n".join(to_syslog(event) for event in events)
+    if fmt == "hec":
+        return "\n".join(json.dumps(to_hec(event), default=str) for event in events)
     raise ValueError(f"Unknown SIEM format '{fmt}'.")
 
 
@@ -244,6 +266,37 @@ def to_syslog(event: dict) -> str:
     return f"<{priority}>1 {event['time']} {host} MustQL - - - {to_cef(event)}"
 
 
+def to_hec(event: dict) -> dict[str, Any]:
+    payload = {key: value for key, value in event.items() if key != "RuleId"}
+    return {
+        "time": _epoch_seconds(event.get("time")),
+        "host": socket.gethostname() or "mustql",
+        "source": "mustql",
+        "sourcetype": "mustql:finding",
+        "event": payload,
+    }
+
+
+def crowdstrike_hec_url(url: str | None = None) -> str:
+    endpoint = (url or os.environ.get("MUSTQL_CROWDSTRIKE_HEC_URL") or "").strip()
+    if not endpoint:
+        url_key = os.environ.get("MUSTQL_CROWDSTRIKE_URL_KEY", "").strip()
+        region = os.environ.get("MUSTQL_CROWDSTRIKE_REGION", "us-1").strip().lower()
+        host = CROWDSTRIKE_INGEST_HOSTS.get(region)
+        if url_key and host:
+            endpoint = f"https://{url_key}.{host}/services/collector"
+    if not endpoint:
+        raise ValueError(
+            "Set --url, MUSTQL_CROWDSTRIKE_HEC_URL, or MUSTQL_CROWDSTRIKE_URL_KEY."
+        )
+    endpoint = endpoint.rstrip("/")
+    if endpoint.endswith("/services/collector/raw") or endpoint.endswith("/services/collector"):
+        return endpoint
+    if endpoint.endswith("/services/collector/event"):
+        return endpoint[: -len("/event")]
+    return f"{endpoint}/services/collector"
+
+
 def send_events(
     events: list[dict],
     destination: str,
@@ -319,6 +372,21 @@ def send_events(
             {"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
         )
         return {"destination": "sentinel", "stream": stream, "count": len(events)}
+    if destination == "crowdstrike":
+        endpoint = crowdstrike_hec_url(url)
+        token = os.environ.get("MUSTQL_CROWDSTRIKE_HEC_TOKEN")
+        if not token:
+            raise ValueError("Set MUSTQL_CROWDSTRIKE_HEC_TOKEN.")
+        body = render_events(events, "hec").encode("utf-8")
+        _http_post(
+            endpoint,
+            body,
+            {
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+            },
+        )
+        return {"destination": "crowdstrike", "url": endpoint, "count": len(events)}
     raise ValueError(f"Unknown destination '{destination}'.")
 
 
@@ -328,6 +396,17 @@ def PathWrite(path: str, text: str) -> None:
     target = Path(path)
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(text, encoding="utf-8")
+
+
+def _epoch_seconds(stamp: Any) -> float:
+    text = str(stamp or "")
+    if not text:
+        return datetime.now(timezone.utc).timestamp()
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+        return parsed.timestamp()
+    except ValueError:
+        return datetime.now(timezone.utc).timestamp()
 
 
 def _cef_escape(value: Any, header: bool = False) -> str:

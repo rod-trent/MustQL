@@ -36,7 +36,7 @@ mustql scan --pack security --format sarif
 mustql scan --format ndjson --out findings.ndjson
 ```
 
-See [SIEM integration](siem.md) to send those findings to Splunk, Sentinel, Elastic, QRadar, or any webhook collector.
+See [SIEM integration](siem.md) to send those findings to Splunk, Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook collector.
 
 Match dependencies against CVEs and threat intelligence:
 

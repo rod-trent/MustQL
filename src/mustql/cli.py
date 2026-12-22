@@ -17,7 +17,7 @@ from mustql.schema import TABLE_HELP, TABLES
 from mustql.siem import DESTINATIONS, FORMATS, normalize_findings, render_events, send_events
 from mustql.store import default_db_path, read_meta
 
-SCAN_FORMATS = ["table", "json", "ndjson", "csv", "sarif", "cef", "leef", "ocsf", "ecs", "syslog"]
+SCAN_FORMATS = ["table", "json", "ndjson", "csv", "sarif", "cef", "leef", "ocsf", "ecs", "syslog", "hec"]
 
 
 def main(argv: list[str] | None = None) -> int:

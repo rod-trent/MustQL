@@ -7,7 +7,7 @@ MustQL has these layers.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
 4. **Packs.** Saved queries produce findings and SARIF.
 5. **Threat intelligence.** Dependencies and imports are matched to OSV CVEs and local intel, then stored as `Threats`.
-6. **SIEM export.** Findings are normalized and sent as JSON, CEF, LEEF, OCSF, ECS, syslog, or a webhook.
+6. **SIEM export.** Findings are normalized and sent as JSON, CEF, LEEF, OCSF, ECS, syslog, HEC, or a webhook.
 
 ```text
 source repo
@@ -16,7 +16,7 @@ source repo
   -> MustQL query or pack
   -> CVE and threat-intelligence matches
   -> table / JSON / CSV / SARIF / CEF / LEEF / OCSF
-  -> Splunk, Sentinel, Elastic, QRadar, or any syslog/webhook collector
+  -> Splunk, Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any syslog/webhook collector
 ```
 
 ## Why tables

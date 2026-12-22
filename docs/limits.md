@@ -1,6 +1,6 @@
 # Limits
 
-MustQL 0.3 is a working hunter. It is not a full replacement for a compiler-grade analysis engine.
+MustQL 0.4 is a working hunter. It is not a full replacement for a compiler-grade analysis engine.
 
 ## Extraction
 

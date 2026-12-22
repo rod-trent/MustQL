@@ -28,7 +28,7 @@ Run one MustQL query. The database must already exist.
 
 Run every query in a pack. Default pack: `security`.
 
-Formats: `table`, `json`, `ndjson`, `csv`, `sarif`, `cef`, `leef`, `ocsf`, `ecs`, `syslog`.
+Formats: `table`, `json`, `ndjson`, `csv`, `sarif`, `cef`, `leef`, `ocsf`, `ecs`, `syslog`, `hec`.
 
 `--out` writes the formatted findings to a file. `--send` delivers normalized events to a SIEM destination. `--intel` also matches dependencies and imports against CVEs and threat intelligence. `--offline` skips the network and uses cache plus local intel.
 
@@ -44,7 +44,7 @@ Exit codes:
 
 ## send
 
-Send a JSON or NDJSON findings file to `file`, `webhook`, `syslog`, `splunk`, `elastic`, `sentinel`, or `qradar`.
+Send a JSON or NDJSON findings file to `file`, `webhook`, `syslog`, `splunk`, `elastic`, `sentinel`, `qradar`, or `crowdstrike`.
 
 ## siems
 
