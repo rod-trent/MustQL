@@ -5,5 +5,6 @@
 - [Schema](schema.md)
 - [CLI](cli.md)
 - [Packs](packs.md)
+- [SIEM integration](siem.md)
 - [Architecture](architecture.md)
 - [Limits](limits.md)

@@ -13,7 +13,10 @@ from mustql.lang import MustQLError
 from mustql.output import render, to_sarif
 from mustql.packs import available_packs, load_pack
 from mustql.schema import TABLE_HELP, TABLES
-from mustql.store import default_db_path
+from mustql.siem import DESTINATIONS, FORMATS, normalize_findings, render_events, send_events
+from mustql.store import default_db_path, read_meta
+
+SCAN_FORMATS = ["table", "json", "ndjson", "csv", "sarif", "cef", "leef", "ocsf", "ecs", "syslog"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -38,7 +41,17 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--pack", default="security")
     scan_p.add_argument("--db", help="Database path.")
     scan_p.add_argument("--path", default=".", help="Repository root used to find the default database.")
-    scan_p.add_argument("--format", choices=["table", "json", "sarif"], default="table")
+    scan_p.add_argument("--format", choices=SCAN_FORMATS, default="table")
+    scan_p.add_argument("--out", help="Write formatted findings to a file.")
+    scan_p.add_argument("--send", choices=DESTINATIONS, help="Send findings to a SIEM destination.")
+    scan_p.add_argument("--url", help="Webhook, Splunk HEC, Elastic, or Sentinel DCE URL.")
+
+    send_p = sub.add_parser("send", help="Send previously written findings to a SIEM.")
+    send_p.add_argument("--input", required=True, help="JSON or NDJSON findings file.")
+    send_p.add_argument("--to", required=True, choices=DESTINATIONS)
+    send_p.add_argument("--format", choices=FORMATS, default="json")
+    send_p.add_argument("--out", help="Output path when --to file.")
+    send_p.add_argument("--url", help="Destination URL.")
 
     sub.add_parser("tables", help="List queryable tables.")
     schema_p = sub.add_parser("schema", help="Show columns for one table or every table.")
@@ -47,6 +60,8 @@ def main(argv: list[str] | None = None) -> int:
     packs_p = sub.add_parser("packs", help="List query packs or queries in a pack.")
     packs_p.add_argument("name", nargs="?")
 
+    sub.add_parser("siems", help="List SIEM formats and destinations.")
+
     status_p = sub.add_parser("status", help="Show database metadata and table counts.")
     status_p.add_argument("--db", help="Database path.")
     status_p.add_argument("--path", default=".")
@@ -54,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         return _dispatch(args)
-    except (MustQLError, FileNotFoundError, KeyError) as exc:
+    except (MustQLError, FileNotFoundError, KeyError, ValueError, RuntimeError) as exc:
         print(f"mustql: {exc}", file=sys.stderr)
         return 2
 
@@ -64,6 +79,47 @@ def _db_from_args(args: argparse.Namespace) -> Path:
         return Path(args.db)
     root = Path(getattr(args, "path", ".")).resolve()
     return default_db_path(root if root.is_dir() else root.parent)
+
+
+def _repo_from_db(db_path: Path, fallback: str) -> str:
+    try:
+        meta = read_meta(db_path)
+        return str(meta.get("root") or fallback)
+    except Exception:
+        return fallback
+
+
+def _render_scan(findings: list[dict], events: list[dict], fmt: str) -> str:
+    if fmt == "table":
+        rows = [
+            {
+                "Severity": item["Severity"],
+                "RuleId": item["RuleId"],
+                "File": item["File"],
+                "Line": item["Line"],
+                "Message": item["Message"],
+            }
+            for item in findings
+        ]
+        return render(rows, "table")
+    if fmt == "csv":
+        rows = [{k: v for k, v in event.items() if k != "RuleId"} for event in events]
+        return render(rows, "csv")
+    if fmt == "sarif":
+        return json.dumps(to_sarif(findings, __version__), indent=2)
+    return render_events(events, fmt)
+
+
+def _load_events(path: Path) -> list[dict]:
+    text = path.read_text(encoding="utf-8").strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        data = json.loads(text)
+        if not isinstance(data, list):
+            raise ValueError("Findings JSON must be an array.")
+        return data
+    return [json.loads(line) for line in text.splitlines() if line.strip()]
 
 
 def _dispatch(args: argparse.Namespace) -> int:
@@ -93,24 +149,26 @@ def _dispatch(args: argparse.Namespace) -> int:
         if not db_path.exists():
             raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
         findings = scan_db(db_path, args.pack)
-        if args.format == "sarif":
-            print(json.dumps(to_sarif(findings, __version__), indent=2))
-        elif args.format == "json":
-            slim = [{k: v for k, v in item.items() if k != "Row"} for item in findings]
-            print(json.dumps(slim, indent=2, default=str))
+        events = normalize_findings(
+            findings,
+            repo=_repo_from_db(db_path, getattr(args, "path", ".")),
+            pack=args.pack,
+        )
+        rendered = _render_scan(findings, events, args.format)
+        if args.out:
+            Path(args.out).write_text(rendered + ("\n" if rendered else ""), encoding="utf-8")
         else:
-            rows = [
-                {
-                    "Severity": item["Severity"],
-                    "RuleId": item["RuleId"],
-                    "File": item["File"],
-                    "Line": item["Line"],
-                    "Message": item["Message"],
-                }
-                for item in findings
-            ]
-            print(render(rows, "table"))
+            print(rendered)
+        if args.send:
+            result = send_events(events, args.send, fmt=args.format if args.format in FORMATS else "json", output=args.out, url=args.url)
+            print(json.dumps(result), file=sys.stderr)
         return 1 if findings else 0
+
+    if args.command == "send":
+        events = _load_events(Path(args.input))
+        result = send_events(events, args.to, fmt=args.format, output=args.out, url=args.url)
+        print(json.dumps(result, indent=2))
+        return 0
 
     if args.command == "tables":
         for name, help_text in TABLE_HELP.items():
@@ -133,6 +191,11 @@ def _dispatch(args: argparse.Namespace) -> int:
             return 0
         for query in load_pack(args.name):
             print(f"{query.id}  {query.severity:8}  {query.name}")
+        return 0
+
+    if args.command == "siems":
+        print("Formats: " + ", ".join(FORMATS))
+        print("Destinations: " + ", ".join(DESTINATIONS))
         return 0
 
     if args.command == "status":

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mustql"
-version = "0.1.0"
+version = "0.2.0"
 description = "Query code as data with a readable pipeline language."
 readme = "README.md"
 license = { text = "MIT" }

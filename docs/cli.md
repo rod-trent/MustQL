@@ -3,10 +3,12 @@
 ```text
 mustql extract [path] [--db PATH]
 mustql query TEXT [--path PATH] [--db PATH] [--format table|json|csv]
-mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format table|json|sarif]
+mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL]
+mustql send --input FILE --to DEST [--format FORMAT] [--out FILE] [--url URL]
 mustql tables
 mustql schema [table]
 mustql packs [name]
+mustql siems
 mustql status [--path PATH] [--db PATH]
 ```
 
@@ -24,11 +26,23 @@ Run one MustQL query. The database must already exist.
 
 Run every query in a pack. Default pack: `security`.
 
+Formats: `table`, `json`, `ndjson`, `csv`, `sarif`, `cef`, `leef`, `ocsf`, `ecs`, `syslog`.
+
+`--out` writes the formatted findings to a file. `--send` delivers normalized events to a SIEM destination.
+
 Exit codes:
 
 - `0` no findings
 - `1` one or more findings
-- `2` query, pack, or database error
+- `2` query, pack, database, or send error
+
+## send
+
+Send a JSON or NDJSON findings file to `file`, `webhook`, `syslog`, `splunk`, `elastic`, `sentinel`, or `qradar`.
+
+## siems
+
+List supported SIEM formats and destinations. See [SIEM integration](siem.md).
 
 ## tables and schema
 

@@ -33,7 +33,10 @@ Start with a table name. Add operators with `|`.
 ```bash
 mustql scan --pack security
 mustql scan --pack security --format sarif
+mustql scan --format ndjson --out findings.ndjson
 ```
+
+See [SIEM integration](siem.md) to send those findings to Splunk, Sentinel, Elastic, QRadar, or any webhook collector.
 
 `scan` exits with code `1` when it finds rows, so CI can fail the build.
 

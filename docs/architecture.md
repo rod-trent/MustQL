@@ -6,13 +6,15 @@ MustQL has four layers.
 2. **Store.** Tables are written to a local SQLite database.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
 4. **Packs.** Saved queries produce findings and SARIF.
+5. **SIEM export.** Findings are normalized and sent as JSON, CEF, LEEF, OCSF, ECS, syslog, or a webhook.
 
 ```text
 source repo
   -> extract tables
   -> local SQLite database
   -> MustQL query or pack
-  -> table / JSON / CSV / SARIF
+  -> table / JSON / CSV / SARIF / CEF / LEEF / OCSF
+  -> Splunk, Sentinel, Elastic, QRadar, or any syslog/webhook collector
 ```
 
 ## Why tables
