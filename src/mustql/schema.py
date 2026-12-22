@@ -91,6 +91,24 @@ TABLES: dict[str, list[str]] = {
         "SinkLine",
         "Path",
     ],
+    "Dependencies": ["Id", "File", "Ecosystem", "Name", "Version", "Direct"],
+    "Threats": [
+        "Id",
+        "Kind",
+        "ThreatId",
+        "Aliases",
+        "Severity",
+        "Summary",
+        "File",
+        "Package",
+        "Version",
+        "Ecosystem",
+        "Source",
+        "Cwe",
+        "Published",
+        "Modified",
+        "FirstSeen",
+    ],
 }
 
 TABLE_HELP: dict[str, str] = {
@@ -103,4 +121,6 @@ TABLE_HELP: dict[str, str] = {
     "Sinks": "Sensitive operations such as eval, exec, or SQL execute.",
     "Sanitizers": "Modeled barriers such as escaping or encoding.",
     "Flows": "Intra-function source-to-sink paths.",
+    "Dependencies": "Declared packages from manifests and lockfiles.",
+    "Threats": "CVE and threat-intelligence matches for this repository.",
 }

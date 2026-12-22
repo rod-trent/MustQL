@@ -1,0 +1,28 @@
+{
+  "advisories": [
+    {
+      "id": "CVE-2020-14343",
+      "aliases": ["GHSA-8q59-q68h-6hv4", "PYSEC-2020-176"],
+      "ecosystem": "PyPI",
+      "package": "PyYAML",
+      "versions": ["5.3.1"],
+      "severity": "critical",
+      "summary": "PyYAML 5.3.1 allows arbitrary code execution through unsafe loading.",
+      "cwe": ["CWE-502"],
+      "published": "2020-07-21T00:00:00Z"
+    },
+    {
+      "id": "CVE-2020-8203",
+      "aliases": ["GHSA-p6mc-m468-83gw"],
+      "ecosystem": "npm",
+      "package": "lodash",
+      "versions": ["4.17.15"],
+      "severity": "high",
+      "summary": "lodash 4.17.15 is affected by prototype pollution.",
+      "cwe": ["CWE-1321"],
+      "published": "2020-07-15T00:00:00Z"
+    }
+  ],
+  "packages": [],
+  "indicators": []
+}

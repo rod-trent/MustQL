@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from mustql.extract import extract
+from mustql.intel import enrich_finding, threats_to_findings, update_intel
 from mustql.lang import run_query
 from mustql.packs import run_pack
 from mustql.schema import TABLES
@@ -34,8 +35,19 @@ def query_db(db_path: Path, text: str) -> list[dict]:
     return run_query(text, load_tables(db_path))
 
 
-def scan_db(db_path: Path, pack: str = "security") -> list[dict]:
-    return run_pack(pack, load_tables(db_path))
+def scan_db(
+    db_path: Path,
+    pack: str = "security",
+    *,
+    intel: bool = False,
+    offline: bool = False,
+    intel_file: str | Path | None = None,
+) -> list[dict]:
+    findings = [enrich_finding(item) for item in run_pack(pack, load_tables(db_path))]
+    if intel:
+        update_intel(db_path, offline=offline, intel_file=intel_file)
+        findings.extend(threats_to_findings(table_rows(db_path, "Threats")))
+    return findings
 
 
 def database_status(db_path: Path) -> dict:

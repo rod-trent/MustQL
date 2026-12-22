@@ -1,6 +1,6 @@
 # Limits
 
-MustQL 0.1 is a working hunter. It is not a full replacement for a compiler-grade analysis engine.
+MustQL 0.3 is a working hunter. It is not a full replacement for a compiler-grade analysis engine.
 
 ## Extraction
 
@@ -20,6 +20,13 @@ MustQL 0.1 is a working hunter. It is not a full replacement for a compiler-grad
 - The query language is a focused pipeline subset, not full KQL.
 - Joins support `inner` and `leftouter`.
 - There is no `let` binding yet.
+
+## Threat intelligence
+
+- CVE matching uses declared package names and versions.
+- A CVE match does not prove the vulnerable API is reached in this codebase.
+- Version ranges are reduced best-effort when a lockfile is missing.
+- Local indicators match import names.
 
 ## What this means for review
 

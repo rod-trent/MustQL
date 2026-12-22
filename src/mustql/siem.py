@@ -69,6 +69,8 @@ def normalize_findings(
                 "line": finding.get("Line") or "",
                 "function": finding.get("Function") or "",
                 "path": finding.get("Path") or "",
+                "cwe": finding.get("Cwe") or "",
+                "cve": finding.get("Cve") or "",
                 "RuleId": finding.get("RuleId") or "",
             }
         )
@@ -106,6 +108,10 @@ def to_cef(event: dict) -> str:
         "cs2Label": "FlowPath",
         "cs3": event["repo"],
         "cs3Label": "Repository",
+        "cs4": event.get("cwe") or "",
+        "cs4Label": "CWE",
+        "cs5": event.get("cve") or "",
+        "cs5Label": "CVE",
         "cn1": event["line"],
         "cn1Label": "Line",
         "msg": event["message"],
@@ -136,6 +142,8 @@ def to_leef(event: dict) -> str:
         "flowPath": event["path"],
         "repo": event["repo"],
         "msg": event["message"],
+        "cwe": event.get("cwe") or "",
+        "cve": event.get("cve") or "",
         "scanId": event["scan_id"],
     }
     payload = "^".join(f"{key}={_leef_escape(value)}" for key, value in fields.items())
@@ -179,7 +187,17 @@ def to_ocsf(event: dict) -> dict[str, Any]:
             "line": event["line"],
             "path": event["path"],
             "pack": event["pack"],
+            "cwe": event.get("cwe") or "",
+            "cve": event.get("cve") or "",
         },
+        "vulnerabilities": [
+            {
+                "cve": {"uid": event.get("cve") or ""},
+                "cwe": {"uid": event.get("cwe") or ""},
+            }
+        ]
+        if event.get("cve") or event.get("cwe")
+        else [],
     }
 
 
@@ -204,9 +222,10 @@ def to_ecs(event: dict) -> dict[str, Any]:
         "log": {"logger": "mustql"},
         "message": event["message"],
         "vulnerability": {
-            "id": event["rule_id"],
+            "id": event.get("cve") or event["rule_id"],
             "severity": event["severity"],
             "description": event["message"],
+            "classification": event.get("cwe") or "",
         },
         "observer": {"product": "MustQL", "vendor": "MustQL", "version": __version__},
         "mustql": {

@@ -1,18 +1,20 @@
 # Architecture
 
-MustQL has four layers.
+MustQL has these layers.
 
-1. **Extract.** tree-sitter parsers walk Python, JavaScript, and TypeScript and emit shared tables.
+1. **Extract.** tree-sitter parsers walk Python, JavaScript, and TypeScript and emit shared tables. Manifests become `Dependencies`.
 2. **Store.** Tables are written to a local SQLite database.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
 4. **Packs.** Saved queries produce findings and SARIF.
-5. **SIEM export.** Findings are normalized and sent as JSON, CEF, LEEF, OCSF, ECS, syslog, or a webhook.
+5. **Threat intelligence.** Dependencies and imports are matched to OSV CVEs and local intel, then stored as `Threats`.
+6. **SIEM export.** Findings are normalized and sent as JSON, CEF, LEEF, OCSF, ECS, syslog, or a webhook.
 
 ```text
 source repo
   -> extract tables
   -> local SQLite database
   -> MustQL query or pack
+  -> CVE and threat-intelligence matches
   -> table / JSON / CSV / SARIF / CEF / LEEF / OCSF
   -> Splunk, Sentinel, Elastic, QRadar, or any syslog/webhook collector
 ```
@@ -31,7 +33,7 @@ Language adapters map each syntax onto the same columns. A query written against
 
 ## Flow tracking
 
-Version 0.1 tracks taint inside one function:
+The current engine tracks taint inside one function:
 
 1. A modeled source marks a value.
 2. Assignments carry that mark forward.

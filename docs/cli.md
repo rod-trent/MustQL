@@ -3,7 +3,9 @@
 ```text
 mustql extract [path] [--db PATH]
 mustql query TEXT [--path PATH] [--db PATH] [--format table|json|csv]
-mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL]
+mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE]
+mustql intel update [--path PATH] [--db PATH] [--offline] [--intel-file FILE]
+mustql intel status [--path PATH] [--db PATH]
 mustql send --input FILE --to DEST [--format FORMAT] [--out FILE] [--url URL]
 mustql tables
 mustql schema [table]
@@ -28,7 +30,11 @@ Run every query in a pack. Default pack: `security`.
 
 Formats: `table`, `json`, `ndjson`, `csv`, `sarif`, `cef`, `leef`, `ocsf`, `ecs`, `syslog`.
 
-`--out` writes the formatted findings to a file. `--send` delivers normalized events to a SIEM destination.
+`--out` writes the formatted findings to a file. `--send` delivers normalized events to a SIEM destination. `--intel` also matches dependencies and imports against CVEs and threat intelligence. `--offline` skips the network and uses cache plus local intel.
+
+## intel
+
+`intel update` refreshes the `Threats` table from OSV and local intelligence. `intel status` prints the stored matches. See [Threat intelligence and CVEs](intel.md).
 
 Exit codes:
 

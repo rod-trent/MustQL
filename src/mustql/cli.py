@@ -9,6 +9,7 @@ from pathlib import Path
 
 from mustql import __version__
 from mustql.engine import database_status, extract_to_db, query_db, scan_db
+from mustql.intel import update_intel
 from mustql.lang import MustQLError
 from mustql.output import render, to_sarif
 from mustql.packs import available_packs, load_pack
@@ -45,6 +46,20 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--out", help="Write formatted findings to a file.")
     scan_p.add_argument("--send", choices=DESTINATIONS, help="Send findings to a SIEM destination.")
     scan_p.add_argument("--url", help="Webhook, Splunk HEC, Elastic, or Sentinel DCE URL.")
+    scan_p.add_argument("--intel", action="store_true", help="Match dependencies and imports against CVEs and threat intelligence.")
+    scan_p.add_argument("--offline", action="store_true", help="Use cached OSV data and local intel only.")
+    scan_p.add_argument("--intel-file", help="Local threat intelligence JSON file.")
+
+    intel_p = sub.add_parser("intel", help="Update or inspect CVE and threat-intelligence matches.")
+    intel_sub = intel_p.add_subparsers(dest="intel_command", required=True)
+    intel_update = intel_sub.add_parser("update", help="Refresh CVE and threat-intelligence matches.")
+    intel_update.add_argument("--db", help="Database path.")
+    intel_update.add_argument("--path", default=".", help="Repository root used to find the default database.")
+    intel_update.add_argument("--offline", action="store_true", help="Use cached OSV data and local intel only.")
+    intel_update.add_argument("--intel-file", help="Local threat intelligence JSON file.")
+    intel_status = intel_sub.add_parser("status", help="Show stored threat matches.")
+    intel_status.add_argument("--db", help="Database path.")
+    intel_status.add_argument("--path", default=".")
 
     send_p = sub.add_parser("send", help="Send previously written findings to a SIEM.")
     send_p.add_argument("--input", required=True, help="JSON or NDJSON findings file.")
@@ -97,6 +112,8 @@ def _render_scan(findings: list[dict], events: list[dict], fmt: str) -> str:
                 "RuleId": item["RuleId"],
                 "File": item["File"],
                 "Line": item["Line"],
+                "Cwe": item.get("Cwe", ""),
+                "Cve": item.get("Cve", ""),
                 "Message": item["Message"],
             }
             for item in findings
@@ -148,7 +165,13 @@ def _dispatch(args: argparse.Namespace) -> int:
         db_path = _db_from_args(args)
         if not db_path.exists():
             raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
-        findings = scan_db(db_path, args.pack)
+        findings = scan_db(
+            db_path,
+            args.pack,
+            intel=args.intel,
+            offline=args.offline,
+            intel_file=args.intel_file,
+        )
         events = normalize_findings(
             findings,
             repo=_repo_from_db(db_path, getattr(args, "path", ".")),
@@ -197,6 +220,18 @@ def _dispatch(args: argparse.Namespace) -> int:
         print("Formats: " + ", ".join(FORMATS))
         print("Destinations: " + ", ".join(DESTINATIONS))
         return 0
+
+    if args.command == "intel":
+        db_path = _db_from_args(args)
+        if not db_path.exists():
+            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        if args.intel_command == "update":
+            summary = update_intel(db_path, offline=args.offline, intel_file=args.intel_file)
+            print(json.dumps(summary, indent=2))
+            return 0
+        threats = query_db(db_path, "Threats")
+        print(render(threats, "table"))
+        return 1 if threats else 0
 
     if args.command == "status":
         db_path = _db_from_args(args)

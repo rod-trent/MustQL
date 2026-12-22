@@ -60,6 +60,30 @@ def write_database(result: ExtractResult, db_path: Path, root: Path) -> Path:
     return db_path
 
 
+def replace_table(db_path: Path, table: str, rows: list[dict]) -> None:
+    if table not in TABLES:
+        raise KeyError(f"Unknown table '{table}'.")
+    columns = TABLES[table]
+    conn = connect(db_path)
+    try:
+        conn.execute(f'DELETE FROM "{table}"')
+        if rows:
+            placeholders = ", ".join("?" for _ in columns)
+            col_sql = ", ".join(f'"{col}"' for col in columns)
+            payload = []
+            for index, row in enumerate(rows, start=1):
+                item = dict(row)
+                item["Id"] = index
+                payload.append(tuple(item.get(col) for col in columns))
+            conn.executemany(
+                f'INSERT INTO "{table}" ({col_sql}) VALUES ({placeholders})',
+                payload,
+            )
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def table_rows(db_path: Path, table: str) -> list[dict]:
     if table not in TABLES:
         raise KeyError(f"Unknown table '{table}'.")

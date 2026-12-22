@@ -65,12 +65,20 @@ def to_sarif(findings: list[dict], tool_version: str) -> dict[str, Any]:
             "id": rule_id,
             "name": finding.get("RuleName") or rule_id,
             "shortDescription": {"text": finding.get("Message") or rule_id},
+            "properties": {
+                "cwe": finding.get("Cwe") or "",
+                "cve": finding.get("Cve") or "",
+            },
         }
         results.append(
             {
                 "ruleId": rule_id,
                 "level": _sarif_level(finding.get("Severity")),
                 "message": {"text": finding.get("Message") or rule_id},
+                "properties": {
+                    "cwe": finding.get("Cwe") or "",
+                    "cve": finding.get("Cve") or "",
+                },
                 "locations": [
                     {
                         "physicalLocation": {

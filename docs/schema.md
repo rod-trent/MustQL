@@ -13,6 +13,8 @@ Every supported language is extracted into the same tables. Queries target these
 | `Sinks` | A sensitive operation |
 | `Sanitizers` | A modeled barrier such as `html.escape` |
 | `Flows` | An intra-function source-to-sink path |
+| `Dependencies` | A declared package from a manifest or lockfile |
+| `Threats` | A CVE or threat-intelligence match |
 
 ## Files
 
@@ -55,6 +57,18 @@ Every supported language is extracted into the same tables. Queries target these
 `Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `SourceKind`, `Source`, `SinkKind`, `SinkCall`, `Sanitized`, `StartLine`, `SinkLine`, `Path`
 
 `Path` is a readable chain such as `request.args.get("q") -> q -> eval`.
+
+## Dependencies
+
+`Id`, `File`, `Ecosystem`, `Name`, `Version`, `Direct`
+
+`Ecosystem` is `PyPI` or `npm`.
+
+## Threats
+
+`Id`, `Kind`, `ThreatId`, `Aliases`, `Severity`, `Summary`, `File`, `Package`, `Version`, `Ecosystem`, `Source`, `Cwe`, `Published`, `Modified`, `FirstSeen`
+
+`Kind` is `cve`, `malicious-package`, or `indicator`. `Source` is `osv` or `local-intel`.
 
 Inspect the live schema with:
 

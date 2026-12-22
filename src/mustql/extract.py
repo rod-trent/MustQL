@@ -11,6 +11,7 @@ import tree_sitter_javascript
 import tree_sitter_python
 import tree_sitter_typescript
 
+from mustql.deps import collect_dependencies
 from mustql.models import (
     LANGUAGE_BY_SUFFIX,
     SKIP_DIRS,
@@ -120,6 +121,7 @@ class Extractor:
         root = root.resolve()
         if root.is_file():
             self._extract_file(root, root.parent)
+            self._collect_dependencies(root)
             return self.result
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
@@ -127,7 +129,12 @@ class Extractor:
                 path = Path(dirpath) / filename
                 self.result.files_seen += 1
                 self._extract_file(path, root)
+        self._collect_dependencies(root)
         return self.result
+
+    def _collect_dependencies(self, root: Path) -> None:
+        for row in collect_dependencies(root):
+            self.result.add("Dependencies", row)
 
     def _extract_file(self, path: Path, root: Path) -> None:
         language = LANGUAGE_BY_SUFFIX.get(path.suffix.lower())

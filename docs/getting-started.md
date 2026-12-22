@@ -38,6 +38,15 @@ mustql scan --format ndjson --out findings.ndjson
 
 See [SIEM integration](siem.md) to send those findings to Splunk, Sentinel, Elastic, QRadar, or any webhook collector.
 
+Match dependencies against CVEs and threat intelligence:
+
+```bash
+mustql intel update --offline
+mustql scan --intel --offline
+```
+
+Omit `--offline` to query OSV for current advisories, including newly published CVEs. See [Threat intelligence and CVEs](intel.md).
+
 `scan` exits with code `1` when it finds rows, so CI can fail the build.
 
 ## Sample
@@ -50,3 +59,10 @@ mustql query 'Flows | where SourceKind == "remote" | project File, Function, Pat
 ```
 
 You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`.
+
+The sample also pins packages with public CVEs:
+
+```bash
+mustql intel update --path examples/vulnerable --offline
+mustql query "Threats | project ThreatId, Package, Version, Summary" --path examples/vulnerable
+```

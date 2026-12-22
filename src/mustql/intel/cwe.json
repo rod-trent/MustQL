@@ -1,0 +1,7 @@
+{
+  "CWE-78": "OS Command Injection",
+  "CWE-89": "SQL Injection",
+  "CWE-94": "Code Injection",
+  "CWE-95": "Eval Injection",
+  "CWE-502": "Deserialization of Untrusted Data"
+}
