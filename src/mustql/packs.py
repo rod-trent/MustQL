@@ -40,11 +40,60 @@ def _parse_metadata(text: str, fallback_id: str) -> dict[str, str]:
     return meta
 
 
-def load_pack(name: str = "security") -> list[PackQuery]:
+def repo_pack_dirs(root: Path | None) -> list[Path]:
+    if root is None:
+        return []
+    found = []
+    for candidate in (root / ".mustql" / "packs", root / "mustql-packs"):
+        if candidate.is_dir():
+            found.append(candidate)
+    return found
+
+
+def _load_dir(pack: str, folder: Path) -> list[PackQuery]:
     queries: list[PackQuery] = []
+    for item in sorted(folder.iterdir(), key=lambda p: p.name):
+        if item.is_dir():
+            queries.extend(_load_dir(item.name, item))
+            continue
+        if not item.name.endswith(".mql"):
+            continue
+        text = item.read_text(encoding="utf-8")
+        meta = _parse_metadata(text, item.name[:-4])
+        queries.append(
+            PackQuery(
+                pack=pack,
+                path=str(item),
+                id=meta.get("id", item.name[:-4]),
+                name=meta.get("name", item.name[:-4]),
+                severity=meta.get("severity", "warning"),
+                description=meta.get("description", ""),
+                text=text,
+            )
+        )
+    return queries
+
+
+def load_pack(name: str = "security", root: Path | None = None) -> list[PackQuery]:
+    if name == "local":
+        queries: list[PackQuery] = []
+        for folder in repo_pack_dirs(root):
+            queries.extend(_load_dir("local", folder))
+        if not queries:
+            raise FileNotFoundError("No repo packs found in .mustql/packs or mustql-packs.")
+        return queries
+    if root is not None:
+        for folder in repo_pack_dirs(root):
+            candidate = folder / name
+            if candidate.is_dir():
+                return _load_dir(name, candidate)
+            direct = folder / f"{name}.mql"
+            if direct.exists():
+                return _load_dir(name, folder)
     pack_root = resources.files("mustql").joinpath("packs").joinpath(name)
     if not pack_root.is_dir():
         raise FileNotFoundError(f"Unknown pack '{name}'.")
+    queries = []
     for item in sorted(pack_root.iterdir(), key=lambda p: p.name):
         if not item.name.endswith(".mql"):
             continue
@@ -64,9 +113,9 @@ def load_pack(name: str = "security") -> list[PackQuery]:
     return queries
 
 
-def run_pack(name: str, tables: dict[str, list[dict]]) -> list[dict]:
+def run_pack(name: str, tables: dict[str, list[dict]], root: Path | None = None) -> list[dict]:
     findings: list[dict] = []
-    for query in load_pack(name):
+    for query in load_pack(name, root=root):
         rows = run_query(query.text, tables)
         for row in rows:
             findings.append(
@@ -85,6 +134,12 @@ def run_pack(name: str, tables: dict[str, list[dict]]) -> list[dict]:
     return findings
 
 
-def available_packs() -> list[str]:
-    root = resources.files("mustql").joinpath("packs")
-    return sorted(item.name for item in root.iterdir() if item.is_dir())
+def available_packs(root: Path | None = None) -> list[str]:
+    pack_root = resources.files("mustql").joinpath("packs")
+    names = {item.name for item in pack_root.iterdir() if item.is_dir()}
+    for folder in repo_pack_dirs(root):
+        names.add("local")
+        for item in folder.iterdir():
+            if item.is_dir():
+                names.add(item.name)
+    return sorted(names)

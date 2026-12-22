@@ -1,6 +1,6 @@
 # Limits
 
-MustQL 0.7 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
+MustQL 0.8 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
 
 ## Extraction
 
@@ -20,13 +20,14 @@ MustQL 0.7 is a working code-query engine. It is broader than the first hunter, 
 
 ## Language
 
-- The query language is a KQL-inspired pipeline language with `let`, functions, `union`, `search`, `graph`, and several join kinds.
+- The query language is a KQL-inspired pipeline language with `let`, `fn`, `union`, `search`, `graph`, and several join kinds.
 - `graph` walks `CallEdges`. It is a bounded reachability walk.
 
 ## Threat intelligence
 
 - CVE matching uses declared package names and versions from the supported manifests.
 - `Threats.Reachable` is true when MustQL sees a matching import or call for that package.
+- `Threats.ApiReachable` is true when a catalogued vulnerable API for that advisory is called.
 - Reachability is name-based. It does not prove the vulnerable function in the advisory is the one that ran.
 - Version ranges are reduced best-effort when a lockfile is missing.
 - Local indicators match import names.

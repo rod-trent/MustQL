@@ -170,6 +170,8 @@ TABLES: dict[str, list[str]] = {
         "FirstSeen",
         "Reachable",
         "Evidence",
+        "ApiReachable",
+        "ApiEvidence",
     ],
 }
 
@@ -191,5 +193,5 @@ TABLE_HELP: dict[str, str] = {
     "Comments": "One row per comment.",
     "CallEdges": "Resolved caller-to-callee edges, with import or same-file match evidence.",
     "Dependencies": "Declared packages from manifests and lockfiles.",
-    "Threats": "CVE and threat-intelligence matches, with import and call reachability.",
+    "Threats": "CVE and threat-intelligence matches, with package and API reachability.",
 }

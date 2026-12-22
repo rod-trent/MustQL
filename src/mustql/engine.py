@@ -4,6 +4,15 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from mustql.baseline import (
+    apply_filters,
+    default_baseline_path,
+    default_suppressions_path,
+    load_baseline,
+    load_suppressions,
+    resolve_root,
+    write_baseline,
+)
 from mustql.extract import extract
 from mustql.intel import enrich_finding, threats_to_findings, update_intel
 from mustql.lang import run_query
@@ -42,12 +51,37 @@ def scan_db(
     intel: bool = False,
     offline: bool = False,
     intel_file: str | Path | None = None,
+    baseline: bool = False,
+    baseline_file: str | Path | None = None,
+    suppressions_file: str | Path | None = None,
 ) -> list[dict]:
-    findings = [enrich_finding(item) for item in run_pack(pack, load_tables(db_path))]
+    root = resolve_root(read_meta(db_path))
+    tables = load_tables(db_path)
+    findings = [enrich_finding(item) for item in run_pack(pack, tables, root=root)]
     if intel:
         update_intel(db_path, offline=offline, intel_file=intel_file)
         findings.extend(threats_to_findings(table_rows(db_path, "Threats")))
-    return findings
+    baseline_path = Path(baseline_file) if baseline_file else default_baseline_path(root)
+    suppressions_path = (
+        Path(suppressions_file) if suppressions_file else default_suppressions_path(root)
+    )
+    return apply_filters(
+        findings,
+        baseline=load_baseline(baseline_path) if baseline or baseline_file else set(),
+        suppressions=load_suppressions(suppressions_path),
+        comments=tables.get("Comments") or [],
+    )
+
+
+def write_scan_baseline(
+    db_path: Path,
+    pack: str = "security",
+    baseline_file: str | Path | None = None,
+) -> Path:
+    root = resolve_root(read_meta(db_path))
+    findings = scan_db(db_path, pack)
+    path = Path(baseline_file) if baseline_file else default_baseline_path(root)
+    return write_baseline(path, findings)
 
 
 def database_status(db_path: Path) -> dict:

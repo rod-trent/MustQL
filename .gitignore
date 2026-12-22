@@ -1,4 +1,11 @@
-.mustql/
+.mustql/*
+!.mustql/baseline.json
+!.mustql/suppressions.json
+!.mustql/models.yaml
+!.mustql/models.yml
+!.mustql/models.json
+!.mustql/packs/
+!.mustql/packs/**
 .venv/
 venv/
 __pycache__/

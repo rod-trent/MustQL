@@ -58,6 +58,7 @@ KEYWORDS = {
     "from",
     "to",
     "depth",
+    "fn",
 }
 
 
@@ -84,7 +85,7 @@ class Lexer:
                 while self.i < len(self.text) and self.text[self.i] != "\n":
                     self.i += 1
                 continue
-            if ch in "|(),;":
+            if ch in "|(),;{}":
                 tokens.append(Token(ch, ch, self.i))
                 self.i += 1
                 continue
@@ -175,6 +176,7 @@ class Query:
 @dataclass
 class Script:
     lets: list[tuple[str, Query]] = field(default_factory=list)
+    functions: list[tuple[str, Query]] = field(default_factory=list)
     query: Query | None = None
 
 
@@ -185,16 +187,33 @@ class Parser:
 
     def parse_script(self) -> Script:
         lets: list[tuple[str, Query]] = []
-        while self._check_keyword("let"):
-            self._advance()
-            name = self._expect_ident("a let name")
-            self._expect_op("=")
-            lets.append((name, self._query()))
+        functions: list[tuple[str, Query]] = []
+        while self._check_keyword("let") or self._check_keyword("fn"):
+            if self._check_keyword("let"):
+                self._advance()
+                name = self._expect_ident("a let name")
+                self._expect_op("=")
+                lets.append((name, self._query()))
+            else:
+                functions.append(self._function())
             if self._check(";"):
                 self._advance()
         query = self._query()
         self._expect("EOF", "end of query")
-        return Script(lets=lets, query=query)
+        return Script(lets=lets, functions=functions, query=query)
+
+    def _function(self) -> tuple[str, Query]:
+        self._expect_keyword("fn")
+        name = self._expect_ident("a function name")
+        self._expect("(", "'(' after function name")
+        self._expect(")", "')' after function name")
+        if self._check("OP") and self._current().value == "=":
+            self._advance()
+            return name, self._query()
+        self._expect("{", "'{' after function signature")
+        query = self._query()
+        self._expect("}", "'}' after function body")
+        return name, query
 
     def parse(self) -> Query:
         script = self.parse_script()
@@ -218,7 +237,10 @@ class Parser:
         if self._check_keyword("search"):
             self._advance()
             return ("search", self._primary())
-        table = self._expect_ident("a table name")
+        table = self._expect_ident("a table or function name")
+        if self._check("("):
+            self._advance()
+            self._expect(")", "')' after function call")
         return ("table", table)
 
     def _union_inputs(self) -> list[Any]:
@@ -1016,6 +1038,8 @@ def run_query(text: str, tables: dict[str, list[dict]]) -> list[dict]:
     script = parse_script(text)
     env = {name: [dict(row) for row in rows] for name, rows in tables.items()}
     for name, query in script.lets:
+        env[name] = execute(query, env)
+    for name, query in script.functions:
         env[name] = execute(query, env)
     if script.query is None:
         raise MustQLError("Query is empty.")

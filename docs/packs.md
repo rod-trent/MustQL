@@ -37,3 +37,15 @@ mustql scan --pack security --format sarif
 ```
 
 Pack queries are ordinary MustQL. You can copy one and run it with `mustql query`.
+
+## Repo packs
+
+Put team queries in `.mustql/packs/<name>/` or `mustql-packs/`:
+
+```bash
+mustql packs --path .
+mustql scan --pack local
+mustql scan --pack myteam
+```
+
+`local` runs every repo pack. A named repo pack wins over a built-in pack with the same name.

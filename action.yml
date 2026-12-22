@@ -1,0 +1,55 @@
+name: MustQL
+description: Extract a repository, run MustQL packs, and write SARIF for code scanning.
+author: Rod Trent
+inputs:
+  path:
+    description: Repository path to scan.
+    required: false
+    default: "."
+  pack:
+    description: Pack name. Use local for repo packs in .mustql/packs.
+    required: false
+    default: security
+  intel:
+    description: Also match dependencies against CVEs and threat intelligence.
+    required: false
+    default: "false"
+  baseline:
+    description: Hide findings already stored in the baseline.
+    required: false
+    default: "false"
+  sarif-file:
+    description: SARIF output path.
+    required: false
+    default: mustql.sarif
+runs:
+  using: composite
+  steps:
+    - name: Install MustQL
+      shell: bash
+      run: python -m pip install "${{ github.action_path }}"
+    - name: Extract
+      shell: bash
+      run: mustql extract "${{ inputs.path }}"
+    - name: Scan
+      shell: bash
+      run: |
+        args=(scan --path "${{ inputs.path }}" --pack "${{ inputs.pack }}" --format sarif --out "${{ inputs.sarif-file }}")
+        if [ "${{ inputs.intel }}" = "true" ]; then
+          args+=(--intel)
+        fi
+        if [ "${{ inputs.baseline }}" = "true" ]; then
+          args+=(--baseline)
+        fi
+        set +e
+        mustql "${args[@]}"
+        code=$?
+        set -e
+        if [ "$code" -gt 1 ]; then
+          exit "$code"
+        fi
+    - name: Upload SARIF
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ inputs.sarif-file }}
+        category: mustql

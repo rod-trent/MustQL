@@ -83,4 +83,5 @@ The sample also pins packages with public CVEs:
 mustql intel update --path examples/vulnerable --offline
 mustql query "Threats | project ThreatId, Package, Version, Reachable, Evidence, Summary" --path examples/vulnerable
 mustql review --path examples/vulnerable
+mustql scan --path examples/vulnerable --pack local
 ```

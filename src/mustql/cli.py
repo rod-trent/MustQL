@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from mustql import __version__
-from mustql.engine import database_status, extract_to_db, query_db, scan_db
+from mustql.engine import database_status, extract_to_db, query_db, scan_db, write_scan_baseline
 from mustql.intel import update_intel
 from mustql.lang import MustQLError
 from mustql.output import render, to_sarif
@@ -51,6 +51,17 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--intel", action="store_true", help="Match dependencies and imports against CVEs and threat intelligence.")
     scan_p.add_argument("--offline", action="store_true", help="Use cached OSV data and local intel only.")
     scan_p.add_argument("--intel-file", help="Local threat intelligence JSON file.")
+    scan_p.add_argument("--baseline", action="store_true", help="Hide findings already stored in the baseline.")
+    scan_p.add_argument("--baseline-file", help="Baseline JSON path. Defaults to <repo>/.mustql/baseline.json.")
+    scan_p.add_argument("--suppressions", help="Suppressions JSON path. Defaults to <repo>/.mustql/suppressions.json.")
+
+    baseline_p = sub.add_parser("baseline", help="Write a findings baseline for later scans.")
+    baseline_sub = baseline_p.add_subparsers(dest="baseline_command", required=True)
+    baseline_write = baseline_sub.add_parser("write", help="Write the current scan findings to a baseline file.")
+    baseline_write.add_argument("--pack", default="security")
+    baseline_write.add_argument("--db", help="Database path.")
+    baseline_write.add_argument("--path", default=".")
+    baseline_write.add_argument("--baseline-file", help="Baseline JSON path.")
 
     intel_p = sub.add_parser("intel", help="Update or inspect CVE and threat-intelligence matches.")
     intel_sub = intel_p.add_subparsers(dest="intel_command", required=True)
@@ -87,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
 
     packs_p = sub.add_parser("packs", help="List query packs or queries in a pack.")
     packs_p.add_argument("name", nargs="?")
+    packs_p.add_argument("--path", default=".", help="Repository root used to find repo packs.")
 
     sub.add_parser("siems", help="List SIEM formats and destinations.")
 
@@ -189,6 +201,9 @@ def _dispatch(args: argparse.Namespace) -> int:
             intel=args.intel,
             offline=args.offline,
             intel_file=args.intel_file,
+            baseline=args.baseline,
+            baseline_file=args.baseline_file,
+            suppressions_file=args.suppressions,
         )
         events = normalize_findings(
             findings,
@@ -245,12 +260,21 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "packs":
+        root = Path(getattr(args, "path", ".")).resolve()
         if not args.name:
-            for name in available_packs():
+            for name in available_packs(root):
                 print(name)
             return 0
-        for query in load_pack(args.name):
+        for query in load_pack(args.name, root=root):
             print(f"{query.id}  {query.severity:8}  {query.name}")
+        return 0
+
+    if args.command == "baseline":
+        db_path = _db_from_args(args)
+        if not db_path.exists():
+            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        path = write_scan_baseline(db_path, args.pack, args.baseline_file)
+        print(f"Wrote baseline to {path}")
         return 0
 
     if args.command == "siems":

@@ -30,6 +30,20 @@ Flows | join kind=inner (Remote) on FunctionId
 
 Separate `let` statements with `;`.
 
+## Functions
+
+```mustql
+fn RemoteEval() {
+  Flows
+  | where SinkCall == "eval"
+  | where Sanitized == false
+}
+RemoteEval
+| project File, Function, Path
+```
+
+`fn Name() { ... }` or `fn Name() = ...` defines a reusable query. Call it as `Name` or `Name()`.
+
 ## search and union
 
 ```mustql

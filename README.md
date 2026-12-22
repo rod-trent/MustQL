@@ -31,6 +31,8 @@ mustql scan --pack security
 mustql intel update
 mustql scan --intel
 mustql review
+mustql baseline write --path examples/vulnerable
+mustql scan --path examples/vulnerable --baseline
 mustql scan --format cef --out findings.cef
 mustql scan --send webhook --url https://siem.example/ingest
 mustql scan --send crowdstrike
@@ -42,16 +44,16 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.7 does
+## What version 0.8 does
 
-- Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ into shared tables, including `Arguments` and `CallEdges`
+- Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ into shared tables
 - Reads Python, npm, Go, Maven, Gradle, NuGet, RubyGems, and Composer manifests
-- Resolves import aliases and prefers imported or same-file callees
-- Tracks argument-aware helper, return, multi-hop, and cross-file flows
-- Loads repo-local sources, sinks, and sanitizers from `mustql.yaml`
-- Walks the call graph with `graph Caller to Callee`
-- Matches dependencies against CVEs and marks whether the package is imported or called
-- Ships a security pack, SARIF, and SIEM export, including CrowdStrike Falcon Next-Gen SIEM
+- Tracks argument-aware flows, resolves imported callees, and walks the call graph
+- Loads repo models from `mustql.yaml` and repo packs from `.mustql/packs` or `mustql-packs`
+- Supports `fn` query functions, baselines, suppressions, and `mustql:ignore` comments
+- Matches CVEs and marks package reachability plus known vulnerable API calls
+- Ships a GitHub Action that uploads SARIF to code scanning
+- Emits SARIF and SIEM formats, including CrowdStrike Falcon Next-Gen SIEM
 - Offers `mustql review` for an engine-backed summary, with optional AI that can draft a query
 
 ## Docs
@@ -61,6 +63,8 @@ mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine
 - [Schema](docs/schema.md)
 - [CLI](docs/cli.md)
 - [Packs](docs/packs.md)
+- [Baselines and suppressions](docs/baseline.md)
+- [CI and GitHub code scanning](docs/ci.md)
 - [SIEM integration](docs/siem.md)
 - [Threat intelligence and CVEs](docs/intel.md)
 - [Review](docs/review.md)

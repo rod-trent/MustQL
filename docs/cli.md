@@ -3,7 +3,8 @@
 ```text
 mustql extract [path] [--db PATH]
 mustql query [TEXT] [--file FILE] [--path PATH] [--db PATH] [--format table|json|csv]
-mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE]
+mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE] [--baseline] [--baseline-file FILE] [--suppressions FILE]
+mustql baseline write [--pack NAME] [--path PATH] [--db PATH] [--baseline-file FILE]
 mustql intel update [--path PATH] [--db PATH] [--offline] [--intel-file FILE]
 mustql intel status [--path PATH] [--db PATH]
 mustql review [--pack NAME] [--path PATH] [--db PATH] [--prompt TEXT] [--ai] [--intel] [--offline] [--intel-file FILE] [--format text|json]
@@ -31,7 +32,11 @@ Run every query in a pack. Default pack: `security`.
 
 Formats: `table`, `json`, `ndjson`, `csv`, `sarif`, `cef`, `leef`, `ocsf`, `ecs`, `syslog`, `hec`.
 
-`--out` writes the formatted findings to a file. `--send` delivers normalized events to a SIEM destination. `--intel` also matches dependencies and imports against CVEs and threat intelligence. `--offline` skips the network and uses cache plus local intel.
+`--out` writes the formatted findings to a file. `--send` delivers normalized events to a SIEM destination. `--intel` also matches dependencies and imports against CVEs and threat intelligence. `--offline` skips the network and uses cache plus local intel. `--baseline` hides findings already stored in the baseline. `--pack local` runs repo packs.
+
+## baseline
+
+`baseline write` stores the current scan findings in `.mustql/baseline.json`. See [Baselines and suppressions](baseline.md).
 
 ## review
 
@@ -61,7 +66,7 @@ List tables and columns. These commands do not need a database.
 
 ## packs
 
-List packs, or list queries in one pack.
+List packs, or list queries in one pack. `--path` includes repo packs.
 
 ## status
 

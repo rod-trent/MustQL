@@ -105,9 +105,9 @@ Every supported language is extracted into the same tables. Queries target these
 
 ## Threats
 
-`Id`, `Kind`, `ThreatId`, `Aliases`, `Severity`, `Summary`, `File`, `Package`, `Version`, `Ecosystem`, `Source`, `Cwe`, `Published`, `Modified`, `FirstSeen`, `Reachable`, `Evidence`
+`Id`, `Kind`, `ThreatId`, `Aliases`, `Severity`, `Summary`, `File`, `Package`, `Version`, `Ecosystem`, `Source`, `Cwe`, `Published`, `Modified`, `FirstSeen`, `Reachable`, `Evidence`, `ApiReachable`, `ApiEvidence`
 
-`Reachable` is true when a matching import or call is present. `Evidence` lists those imports and calls.
+`Reachable` is true when a matching import or call is present. `Evidence` lists those imports and calls. `ApiReachable` is true when a known vulnerable API for that advisory is called. `ApiEvidence` lists those calls.
 
 Inspect the live schema with:
 

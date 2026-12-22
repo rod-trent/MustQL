@@ -195,6 +195,7 @@ def match_local_intel(
                 cwe=",".join(advisory.get("cwe") or []),
                 published=str(advisory.get("published") or ""),
                 modified=str(advisory.get("modified") or ""),
+                apis=advisory.get("apis") or [],
             )
         )
     for package in intel.get("packages") or []:
@@ -269,6 +270,10 @@ def threats_to_findings(threats: list[dict]) -> list[dict]:
             message = f"{message} Reachable: {threat.get('Evidence') or 'yes'}."
         else:
             message = f"{message} Reachable: no matching import or call."
+        if threat.get("ApiReachable") in {True, "true", "True", 1}:
+            message = f"{message} API reachable: {threat.get('ApiEvidence') or 'yes'}."
+        elif threat.get("ApiEvidence") == "" and apis_for_threat(threat):
+            message = f"{message} API reachable: no matching vulnerable API call."
         findings.append(
             {
                 "RuleId": threat.get("ThreatId") or "mustql/threat",
@@ -386,6 +391,26 @@ def mark_reachability(db_path: Path, threats: list[dict]) -> None:
             unique.append(item)
         threat["Reachable"] = bool(unique)
         threat["Evidence"] = "; ".join(unique[:5])
+        apis = [str(item) for item in (threat.get("_apis") or apis_for_threat(threat))]
+        api_hits = []
+        for row in calls:
+            callee = str(row.get("ResolvedCallee") or row.get("Callee") or "")
+            short = callee.split(".")[-1]
+            for api in apis:
+                api_short = api.split(".")[-1]
+                if callee == api or callee.endswith("." + api) or short == api_short:
+                    api_hits.append(
+                        f"api {row.get('Callee')} in {row.get('File')}:{row.get('StartLine')}"
+                    )
+        api_unique = []
+        api_seen = set()
+        for item in api_hits:
+            if item in api_seen:
+                continue
+            api_seen.add(item)
+            api_unique.append(item)
+        threat["ApiReachable"] = bool(api_unique) if apis else False
+        threat["ApiEvidence"] = "; ".join(api_unique[:5])
 
 
 def _import_tokens(row: dict) -> set[str]:
@@ -466,6 +491,7 @@ def _threat_from_osv(dep: dict, vuln: dict) -> dict:
         cwe=",".join(cwes),
         published=str(vuln.get("published") or ""),
         modified=str(vuln.get("modified") or ""),
+        apis=_osv_apis(vuln),
     )
 
 
@@ -500,7 +526,45 @@ def _threat(**kwargs: Any) -> dict:
         "FirstSeen": kwargs.get("first_seen") or "",
         "Reachable": kwargs.get("reachable") or False,
         "Evidence": kwargs.get("evidence") or "",
+        "ApiReachable": kwargs.get("api_reachable") or False,
+        "ApiEvidence": kwargs.get("api_evidence") or "",
+        "_apis": list(kwargs.get("apis") or []),
     }
+
+
+def load_api_catalog() -> dict[str, list[str]]:
+    raw = resources.files("mustql.intel").joinpath("apis.json").read_text(encoding="utf-8")
+    data = json.loads(raw)
+    return {str(key): [str(item) for item in value] for key, value in data.items()}
+
+
+def apis_for_threat(threat: dict) -> list[str]:
+    catalog = load_api_catalog()
+    ids = [str(threat.get("ThreatId") or "")]
+    ids.extend(str(item) for item in str(threat.get("Aliases") or "").split(",") if item)
+    found: list[str] = []
+    for ident in ids:
+        for api in catalog.get(ident, []):
+            if api not in found:
+                found.append(api)
+    return found
+
+
+def _osv_apis(vuln: dict) -> list[str]:
+    found: list[str] = []
+    for affected in vuln.get("affected") or []:
+        specific = affected.get("ecosystem_specific") or {}
+        for key in ("imports", "functions", "apis"):
+            for item in specific.get(key) or []:
+                text = str(item.get("name") if isinstance(item, dict) else item)
+                if text and text not in found:
+                    found.append(text)
+    database_specific = vuln.get("database_specific") or {}
+    for item in database_specific.get("apis") or []:
+        text = str(item)
+        if text and text not in found:
+            found.append(text)
+    return found
 
 
 def _preferred_id(advisory: dict) -> str:

@@ -1,0 +1,12 @@
+// @id local/remote-eval
+// @name Repo remote eval flows
+// @severity error
+// @description Remote input flows to eval in this repository.
+fn RemoteEval() {
+  Flows
+  | where SourceKind == "remote"
+  | where SinkCall == "eval"
+  | where Sanitized == false
+}
+RemoteEval
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

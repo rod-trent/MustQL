@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mustql"
-version = "0.7.0"
+version = "0.8.0"
 description = "Query code as data with a readable pipeline language."
 readme = "README.md"
 license = { text = "MIT" }
@@ -50,6 +50,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 mustql = ["packs/**/*.mql", "intel/*.json"]
+
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

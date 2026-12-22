@@ -8,5 +8,7 @@
 - [SIEM integration](siem.md)
 - [Threat intelligence and CVEs](intel.md)
 - [Review](review.md)
+- [Baselines and suppressions](baseline.md)
+- [CI and GitHub code scanning](ci.md)
 - [Architecture](architecture.md)
 - [Limits](limits.md)

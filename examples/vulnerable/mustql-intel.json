@@ -9,6 +9,7 @@
       "severity": "critical",
       "summary": "PyYAML 5.3.1 allows arbitrary code execution through unsafe loading.",
       "cwe": ["CWE-502"],
+      "apis": ["yaml.load", "yaml.unsafe_load"],
       "published": "2020-07-21T00:00:00Z"
     },
     {
@@ -20,6 +21,7 @@
       "severity": "high",
       "summary": "lodash 4.17.15 is affected by prototype pollution.",
       "cwe": ["CWE-1321"],
+      "apis": ["defaultsDeep", "merge"],
       "published": "2020-07-15T00:00:00Z"
     }
   ],
