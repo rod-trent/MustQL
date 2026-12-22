@@ -54,7 +54,8 @@ def test_init_writes_starter_files(tmp_path):
     written = init_repo(tmp_path)
     assert (tmp_path / "mustql.yaml").exists()
     assert (tmp_path / ".mustql" / "packs" / "local" / "remote-eval.mql").exists()
-    assert (tmp_path / ".github" / "workflows" / "mustql.yml").exists()
+    workflow = (tmp_path / ".github" / "workflows" / "mustql.yml").read_text(encoding="utf-8")
+    assert "git+https://github.com/rod-trent/MustQL.git@v0.11.0" in workflow
     assert written
     again = init_repo(tmp_path)
     assert again == []

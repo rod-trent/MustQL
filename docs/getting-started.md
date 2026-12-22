@@ -8,7 +8,13 @@ MustQL has three steps: extract, query, scan.
 python -m pip install -e .
 ```
 
-Python 3.11 or later is required. The package name is `mustql`. After that release is published to PyPI, install with `python -m pip install mustql`.
+Python 3.11 or later is required. Until the package is on PyPI:
+
+```bash
+python -m pip install "git+https://github.com/rod-trent/MustQL.git@v0.11.0"
+```
+
+The package name is `mustql`. After that release is published to PyPI, install with `python -m pip install mustql`.
 
 Scaffold a repository with:
 
@@ -16,7 +22,7 @@ Scaffold a repository with:
 mustql init
 ```
 
-That writes `mustql.yaml`, a local pack under `.mustql/packs/local/`, and `.github/workflows/mustql.yml` when those files are missing.
+That writes `mustql.yaml`, a local pack under `.mustql/packs/local/`, and `.github/workflows/mustql.yml` when those files are missing. The starter workflow installs MustQL from the `v0.11.0` git tag until the package is on PyPI.
 
 ## 2. Extract
 
