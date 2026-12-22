@@ -1,8 +1,11 @@
 import html
 import os
 import sqlite3
+import yaml
 
+from builtins import eval as run_code
 from flask import request
+from helpers import sink_eval
 
 
 def search():
@@ -17,6 +20,38 @@ def run_eval(code):
 def search_via_helper():
     q = request.args.get("q")
     return run_eval(q)
+
+
+def hop2(code):
+    return eval(code)
+
+
+def hop1(code):
+    return hop2(code)
+
+
+def search_deep():
+    q = request.args.get("q")
+    return hop1(q)
+
+
+def read_q():
+    return request.args.get("q")
+
+
+def search_return():
+    q = read_q()
+    return eval(q)
+
+
+def search_alias():
+    q = request.args.get("q")
+    return run_code(q)
+
+
+def search_cross_file():
+    q = request.args.get("q")
+    return sink_eval(q)
 
 
 def safe_search():
@@ -34,6 +69,10 @@ def lookup(conn: sqlite3.Connection):
     name = request.args.get("name")
     cursor = conn.cursor()
     cursor.execute("SELECT * FROM users WHERE name = '%s'" % name)
+
+
+def load_config(raw):
+    return yaml.load(raw)
 
 
 API_KEY = "AKIAIOSFODNN7EXAMPLE"

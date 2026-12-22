@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mustql"
-version = "0.5.0"
+version = "0.6.0"
 description = "Query code as data with a readable pipeline language."
 readme = "README.md"
 license = { text = "MIT" }
@@ -28,6 +28,11 @@ dependencies = [
   "tree-sitter-typescript>=0.23",
   "tree-sitter-go>=0.23",
   "tree-sitter-java>=0.23",
+  "tree-sitter-c-sharp>=0.23",
+  "tree-sitter-ruby>=0.23",
+  "tree-sitter-php>=0.23",
+  "tree-sitter-c>=0.23",
+  "tree-sitter-cpp>=0.23",
 ]
 
 [project.optional-dependencies]

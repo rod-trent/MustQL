@@ -1,6 +1,6 @@
 # Schema
 
-Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, and Java.
+Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++.
 
 | Table | What a row is |
 | --- | --- |
@@ -8,7 +8,7 @@ Every supported language is extracted into the same tables. Queries target these
 | `Functions` | One function or method |
 | `Classes` | One class or type declaration |
 | `Parameters` | One function parameter |
-| `Calls` | One call site |
+| `Calls` | One call site, including the resolved callee |
 | `CallEdges` | A resolved caller-to-callee edge |
 | `Imports` | One import or `require` |
 | `Assignments` | One assignment |
@@ -18,9 +18,9 @@ Every supported language is extracted into the same tables. Queries target these
 | `Sources` | External or attacker-controlled input |
 | `Sinks` | A sensitive operation |
 | `Sanitizers` | A modeled barrier such as `html.escape` |
-| `Flows` | A source-to-sink path, including helper hops |
+| `Flows` | A source-to-sink path, including helper, return, and multi-hop flows |
 | `Dependencies` | A declared package from a manifest or lockfile |
-| `Threats` | A CVE or threat-intelligence match |
+| `Threats` | A CVE or threat-intelligence match, with reachability |
 
 ## Files
 
@@ -40,7 +40,9 @@ Every supported language is extracted into the same tables. Queries target these
 
 ## Calls
 
-`Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Callee`, `ArgCount`, `StartLine`, `EndLine`, `Text`
+`Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Callee`, `ResolvedCallee`, `ArgCount`, `StartLine`, `EndLine`, `Text`
+
+`ResolvedCallee` is the call name after import aliases such as `eval as run_code`.
 
 ## CallEdges
 
@@ -88,7 +90,7 @@ Every supported language is extracted into the same tables. Queries target these
 
 `Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `SourceKind`, `Source`, `SinkKind`, `SinkCall`, `Sanitized`, `StartLine`, `SinkLine`, `Path`
 
-`Path` is a readable chain such as `request.args.get("q") -> q -> eval` or `q -> run_eval(code) -> eval`.
+`Path` is a readable chain such as `request.args.get("q") -> q -> eval`, `q -> run_eval(code) -> eval`, or `request.args.get -> hop1 -> hop2(code) -> eval`.
 
 ## Dependencies
 
@@ -96,7 +98,9 @@ Every supported language is extracted into the same tables. Queries target these
 
 ## Threats
 
-`Id`, `Kind`, `ThreatId`, `Aliases`, `Severity`, `Summary`, `File`, `Package`, `Version`, `Ecosystem`, `Source`, `Cwe`, `Published`, `Modified`, `FirstSeen`
+`Id`, `Kind`, `ThreatId`, `Aliases`, `Severity`, `Summary`, `File`, `Package`, `Version`, `Ecosystem`, `Source`, `Cwe`, `Published`, `Modified`, `FirstSeen`, `Reachable`, `Evidence`
+
+`Reachable` is true when a matching import or call is present. `Evidence` lists those imports and calls.
 
 Inspect the live schema with:
 

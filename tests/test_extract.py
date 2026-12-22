@@ -18,6 +18,8 @@ def test_extract_and_query_eval(tmp_path):
     java_rows = query_db(db, 'Calls | where File == "App.java" | project Callee')
     assert any("Command" in row["Callee"] or row["Callee"] == "eval" for row in go_rows)
     assert any(row["Callee"].endswith("exec") for row in java_rows)
+    langs = {row["Language"] for row in query_db(db, "Files | project Language")}
+    assert {"python", "javascript", "go", "java", "csharp", "ruby", "php", "c", "cpp"} <= langs
 
 
 def test_remote_eval_flow(tmp_path):
@@ -56,3 +58,7 @@ def test_security_pack_finds_command_and_sql(tmp_path):
     assert "mustql/remote-to-sql" in rule_ids
     assert "mustql/hardcoded-secret" in rule_ids
     assert "mustql/remote-to-helper" in rule_ids
+    helper_functions = {item["Function"] for item in findings if item["RuleId"] == "mustql/remote-to-helper"}
+    assert "search_via_helper" in helper_functions
+    assert "search_deep" in helper_functions
+    assert "search" not in helper_functions

@@ -4,6 +4,6 @@
 // @description Remote input is passed into another function that reaches a sink.
 Flows
 | where SourceKind in ("remote", "local")
-| where Path contains "("
+| where Path matches " -> [A-Za-z_][A-Za-z0-9_]*\\("
 | where Sanitized == false
 | project File, Function, Source, SinkCall, StartLine, SinkLine, Path

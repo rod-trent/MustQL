@@ -20,7 +20,7 @@ Extract first so `Dependencies` is populated:
 ```bash
 mustql extract path/to/repo
 mustql intel update --path path/to/repo
-mustql query "Threats | project ThreatId, Package, Version, Severity, Summary" --path path/to/repo
+mustql query "Threats | project ThreatId, Package, Version, Severity, Reachable, Evidence, Summary" --path path/to/repo
 mustql scan --path path/to/repo --intel
 ```
 
@@ -80,7 +80,7 @@ If `versions` is omitted, any version of that package matches.
 ```mustql
 Threats
 | where Kind == "cve"
-| project ThreatId, Package, Version, Severity, Published, Summary
+| project ThreatId, Package, Version, Severity, Reachable, Evidence, Published, Summary
 ```
 
 ```mustql
@@ -107,7 +107,8 @@ Intel findings keep the same export path as code findings. Normalized events inc
 
 ## Limits
 
-- Matching is based on declared package name and version. It does not prove the vulnerable function is called.
+- Matching is based on declared package name and version.
+- `Reachable` is true when MustQL sees a matching import or call. That is name-based evidence, and it does not prove the advisory's vulnerable function ran.
 - Unpinned ranges are best-effort.
 - OSV coverage depends on the public advisory databases.
 - Import indicators are name matches.

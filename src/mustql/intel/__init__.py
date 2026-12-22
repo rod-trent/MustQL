@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 from urllib import error, parse, request
 
+from mustql.resolve import import_names_for_package
 from mustql.store import read_meta, replace_table, table_rows
 
 OSV_QUERYBATCH = "https://api.osv.dev/v1/querybatch"
@@ -264,6 +265,10 @@ def threats_to_findings(threats: list[dict]) -> list[dict]:
         message = threat.get("Summary") or threat.get("ThreatId")
         if threat.get("Package"):
             message = f"{message} [{threat.get('Package')} {threat.get('Version')}]".strip()
+        if threat.get("Reachable") in {True, "true", "True", 1}:
+            message = f"{message} Reachable: {threat.get('Evidence') or 'yes'}."
+        else:
+            message = f"{message} Reachable: no matching import or call."
         findings.append(
             {
                 "RuleId": threat.get("ThreatId") or "mustql/threat",
@@ -333,6 +338,7 @@ def update_intel(
             cache.get("updated") or first_seen
         )
         rows.append(threat)
+    mark_reachability(db_path, rows)
     replace_table(db_path, "Threats", rows)
     return {
         "database": str(db_path),
@@ -347,7 +353,52 @@ def update_intel(
 
 
 def persist_threats(db_path: Path, threats: list[dict]) -> None:
+    mark_reachability(db_path, threats)
     replace_table(db_path, "Threats", threats)
+
+
+def mark_reachability(db_path: Path, threats: list[dict]) -> None:
+    imports = table_rows(db_path, "Imports")
+    calls = table_rows(db_path, "Calls")
+    for threat in threats:
+        package = str(threat.get("Package") or "")
+        names = import_names_for_package(package) if package else set()
+        evidence: list[str] = []
+        for row in imports:
+            tokens = _import_tokens(row)
+            if names & tokens:
+                label = row.get("Alias") or row.get("Name") or row.get("Module") or package
+                evidence.append(f"import {label} in {row.get('File')}")
+        for row in calls:
+            callee = str(row.get("ResolvedCallee") or row.get("Callee") or "")
+            head = callee.split(".")[0].lower()
+            lowered = callee.lower()
+            if head in names or any(lowered == name or lowered.startswith(name + ".") for name in names):
+                evidence.append(
+                    f"call {row.get('Callee')} in {row.get('File')}:{row.get('StartLine')}"
+                )
+        unique = []
+        seen = set()
+        for item in evidence:
+            if item in seen:
+                continue
+            seen.add(item)
+            unique.append(item)
+        threat["Reachable"] = bool(unique)
+        threat["Evidence"] = "; ".join(unique[:5])
+
+
+def _import_tokens(row: dict) -> set[str]:
+    tokens: set[str] = set()
+    for value in (row.get("Module"), row.get("Name"), row.get("Alias")):
+        if not value:
+            continue
+        text = str(value).lower().strip("'\"")
+        tokens.add(text)
+        tokens.add(text.split(".")[0])
+        tokens.add(text.split("/")[0])
+        tokens.add(text.split(".")[-1])
+    return {item for item in tokens if item}
 
 
 def _threats_from_cached_vulns(dependencies: list[dict], cache: dict[str, Any]) -> list[dict]:
@@ -447,6 +498,8 @@ def _threat(**kwargs: Any) -> dict:
         "Published": kwargs.get("published") or "",
         "Modified": kwargs.get("modified") or "",
         "FirstSeen": kwargs.get("first_seen") or "",
+        "Reachable": kwargs.get("reachable") or False,
+        "Evidence": kwargs.get("evidence") or "",
     }
 
 

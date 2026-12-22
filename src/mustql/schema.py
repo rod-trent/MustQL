@@ -23,6 +23,7 @@ TABLES: dict[str, list[str]] = {
         "FunctionId",
         "Function",
         "Callee",
+        "ResolvedCallee",
         "ArgCount",
         "StartLine",
         "EndLine",
@@ -153,19 +154,21 @@ TABLES: dict[str, list[str]] = {
         "Published",
         "Modified",
         "FirstSeen",
+        "Reachable",
+        "Evidence",
     ],
 }
 
 TABLE_HELP: dict[str, str] = {
     "Files": "One row per extracted source file.",
     "Functions": "One row per function or method.",
-    "Calls": "One row per call site.",
+    "Calls": "One row per call site, including the resolved callee after import aliases.",
     "Imports": "One row per import or require.",
     "Assignments": "One row per assignment.",
     "Sources": "Attacker-controlled or external input.",
     "Sinks": "Sensitive operations such as eval, exec, or SQL execute.",
     "Sanitizers": "Modeled barriers such as escaping or encoding.",
-    "Flows": "Source-to-sink paths, including cross-function hops.",
+    "Flows": "Source-to-sink paths, including helper, return, and multi-hop flows.",
     "Classes": "One row per class or type declaration.",
     "Parameters": "One row per function parameter.",
     "Returns": "One row per return statement.",
@@ -173,5 +176,5 @@ TABLE_HELP: dict[str, str] = {
     "Comments": "One row per comment.",
     "CallEdges": "Resolved caller-to-callee edges.",
     "Dependencies": "Declared packages from manifests and lockfiles.",
-    "Threats": "CVE and threat-intelligence matches for this repository.",
+    "Threats": "CVE and threat-intelligence matches, with import and call reachability.",
 }

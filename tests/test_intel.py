@@ -57,7 +57,7 @@ INTEL = {
 def _write_repo(root: Path) -> Path:
     root.mkdir(parents=True, exist_ok=True)
     (root / "app.py").write_text(
-        "import suspiciousmod\nfrom flask import request\n\ndef search():\n    q = request.args.get('q')\n    return eval(q)\n",
+        "import suspiciousmod\nimport yaml\nfrom flask import request\n\ndef search():\n    q = request.args.get('q')\n    return eval(q)\n",
         encoding="utf-8",
     )
     (root / "requirements.txt").write_text("PyYAML==5.3.1\nflask==2.0.0\n", encoding="utf-8")
@@ -92,12 +92,16 @@ def test_offline_intel_matches_old_and_new_cves(tmp_path):
     extract_to_db(tmp_path, db)
     summary = update_intel(db, offline=True, intel_file=intel_path)
     assert summary["threats"] >= 3
-    threats = query_db(db, "Threats | project ThreatId, Package, Kind")
+    threats = query_db(db, "Threats | project ThreatId, Package, Kind, Reachable, Evidence")
     ids = {row["ThreatId"] for row in threats}
     assert "CVE-2020-14343" in ids
     assert "CVE-2099-0001" in ids
     assert "intel/blocked-pkg" in ids
     assert "intel/suspicious-import" in ids
+    yaml_threat = next(row for row in threats if row["ThreatId"] == "CVE-2020-14343")
+    lodash_threat = next(row for row in threats if row["ThreatId"] == "CVE-2099-0001")
+    assert yaml_threat["Reachable"] in {True, 1, "true"}
+    assert lodash_threat["Reachable"] in {False, 0, "false", None, ""}
 
 
 def test_scan_intel_emits_cve_findings(tmp_path):

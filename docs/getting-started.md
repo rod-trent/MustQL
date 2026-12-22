@@ -18,7 +18,7 @@ mustql extract path/to/repo
 
 This writes `path/to/repo/.mustql/mustql.db`. Extraction uses tree-sitter, so the target project does not need to compile.
 
-Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.go`, `.java`.
+Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.go`, `.java`, `.cs`, `.rb`, `.php`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`.
 
 ## 3. Query
 
@@ -58,11 +58,12 @@ mustql extract examples/vulnerable
 mustql query 'Flows | where SourceKind == "remote" | project File, Function, Path'
 ```
 
-You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`. You should also see a helper flow through `search_via_helper`, Go and Java call sites, and a hardcoded sample key.
+You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`. You should also see helper, return, multi-hop, alias, and cross-file flows, plus C#, Ruby, PHP, C, and C++ call sites, and a hardcoded sample key.
 
 The sample also pins packages with public CVEs:
 
 ```bash
 mustql intel update --path examples/vulnerable --offline
-mustql query "Threats | project ThreatId, Package, Version, Summary" --path examples/vulnerable
+mustql query "Threats | project ThreatId, Package, Version, Reachable, Evidence, Summary" --path examples/vulnerable
+mustql review --path examples/vulnerable
 ```

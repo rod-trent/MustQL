@@ -13,6 +13,7 @@ from mustql.intel import update_intel
 from mustql.lang import MustQLError
 from mustql.output import render, to_sarif
 from mustql.packs import available_packs, load_pack
+from mustql.review import render_review, review_db
 from mustql.schema import TABLE_HELP, TABLES
 from mustql.siem import DESTINATIONS, FORMATS, normalize_findings, render_events, send_events
 from mustql.store import default_db_path, read_meta
@@ -68,6 +69,17 @@ def main(argv: list[str] | None = None) -> int:
     send_p.add_argument("--format", choices=FORMATS, default="json")
     send_p.add_argument("--out", help="Output path when --to file.")
     send_p.add_argument("--url", help="Destination URL.")
+
+    review_p = sub.add_parser("review", help="Review engine findings. Optional AI can draft a query; findings still come from the engine.")
+    review_p.add_argument("--pack", default="security")
+    review_p.add_argument("--db", help="Database path.")
+    review_p.add_argument("--path", default=".", help="Repository root used to find the default database.")
+    review_p.add_argument("--prompt", help="MustQL query, or a review request when --ai is set.")
+    review_p.add_argument("--ai", action="store_true", help="Allow an optional model to draft a query and commentary.")
+    review_p.add_argument("--intel", action="store_true", help="Include CVE and threat-intelligence findings.")
+    review_p.add_argument("--offline", action="store_true", help="Use cached OSV data and local intel only.")
+    review_p.add_argument("--intel-file", help="Local threat intelligence JSON file.")
+    review_p.add_argument("--format", choices=["text", "json"], default="text")
 
     sub.add_parser("tables", help="List queryable tables.")
     schema_p = sub.add_parser("schema", help="Show columns for one table or every table.")
@@ -198,6 +210,25 @@ def _dispatch(args: argparse.Namespace) -> int:
         result = send_events(events, args.to, fmt=args.format, output=args.out, url=args.url)
         print(json.dumps(result, indent=2))
         return 0
+
+    if args.command == "review":
+        db_path = _db_from_args(args)
+        if not db_path.exists():
+            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        result = review_db(
+            db_path,
+            pack=args.pack,
+            prompt=args.prompt,
+            use_ai=args.ai,
+            intel=args.intel,
+            offline=args.offline,
+            intel_file=args.intel_file,
+        )
+        if args.format == "json":
+            print(json.dumps(result, indent=2, default=str))
+        else:
+            print(render_review(result))
+        return 1 if result["findings"] or result["rows"] else 0
 
     if args.command == "tables":
         for name, help_text in TABLE_HELP.items():

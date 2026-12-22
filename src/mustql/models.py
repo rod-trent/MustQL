@@ -41,6 +41,14 @@ SOURCE_NAMES: dict[str, str] = {
     "c.Query": "remote",
     "c.Param": "remote",
     "c.PostForm": "remote",
+    "$_GET": "remote",
+    "$_POST": "remote",
+    "$_REQUEST": "remote",
+    "params": "remote",
+    "Request.QueryString": "remote",
+    "Request.Form": "remote",
+    "argv": "local",
+    "gets": "local",
 }
 
 # Call names that are sensitive operations.
@@ -87,6 +95,14 @@ SINK_NAMES: dict[str, str] = {
     "axios.get": "ssrf",
     "Runtime.exec": "command",
     "exec": "command",
+    "system": "command",
+    "passthru": "command",
+    "shell_exec": "command",
+    "Process.Start": "command",
+    "gets": "path",
+    "strcpy": "path",
+    "mysqli_query": "sql",
+    "mysql_query": "sql",
 }
 
 SANITIZER_NAMES: set[str] = {
@@ -127,6 +143,15 @@ LANGUAGE_BY_SUFFIX: dict[str, str] = {
     ".tsx": "typescript",
     ".go": "go",
     ".java": "java",
+    ".cs": "csharp",
+    ".rb": "ruby",
+    ".php": "php",
+    ".c": "c",
+    ".h": "c",
+    ".cc": "cpp",
+    ".cpp": "cpp",
+    ".cxx": "cpp",
+    ".hpp": "cpp",
 }
 
 
@@ -155,6 +180,10 @@ def classify_sink(name: str, language: str | None = None) -> str | None:
         return "command"
     if language == "python" and short in {"eval", "exec"}:
         return "code"
+    if language in {"ruby", "php", "csharp"} and short == "eval":
+        return "code"
+    if language in {"c", "cpp", "php", "ruby"} and short in {"system", "exec", "passthru", "shell_exec"}:
+        return "command"
     if name in SINK_NAMES:
         return SINK_NAMES[name]
     if short in SINK_NAMES:

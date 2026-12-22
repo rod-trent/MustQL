@@ -2,16 +2,18 @@
 
 MustQL has these layers.
 
-1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, and Java and emit shared tables. Manifests become `Dependencies`. Call edges and helper flows are resolved after the walk.
+1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ and emit shared tables. Manifests become `Dependencies`. Import aliases, call edges, and program flows are resolved after the walk.
 2. **Store.** Tables are written to a local SQLite database.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
 4. **Packs.** Saved queries produce findings and SARIF.
-5. **Threat intelligence.** Dependencies and imports are matched to OSV CVEs and local intel, then stored as `Threats`.
+5. **Threat intelligence.** Dependencies and imports are matched to OSV CVEs and local intel, then stored as `Threats` with reachability.
 6. **SIEM export.** Findings are normalized and sent as JSON, CEF, LEEF, OCSF, ECS, syslog, HEC, or a webhook.
+7. **Review.** `mustql review` summarizes engine findings. Optional AI can draft a query; the engine still produces the rows.
 
 ```text
 source repo
   -> extract tables
+  -> resolve aliases and program flows
   -> local SQLite database
   -> MustQL query or pack
   -> CVE and threat-intelligence matches
@@ -33,16 +35,17 @@ Language adapters map each syntax onto the same columns. A query written against
 
 ## Flow tracking
 
-The current engine tracks taint inside one function, then adds one helper hop:
+The engine tracks taint inside one function, then walks the call graph:
 
 1. A modeled source marks a value.
 2. Assignments carry that mark forward.
 3. A modeled sanitizer marks the value as sanitized.
 4. A modeled sink with a tainted argument emits a `Flows` row.
-5. If a tainted argument is passed to another function whose parameter reaches a sink, MustQL emits a cross-function `Flows` row.
+5. Import aliases rewrite call names so `run_code` can resolve to `eval`.
+6. Helper hops, returned sources, returned parameters, and cross-file calls emit further `Flows` rows.
 
-This is enough to hunt the sample app, helper wrappers, and many local bugs. It is not a whole-program dataflow engine.
+This is a bounded program-flow pass. It is enough to hunt wrappers, short helper chains, and many local bugs.
 
 ## AI
 
-The core does not call a model. A later optional layer can inspect schema, write a MustQL query, run it, and draft a review from the returned rows. Findings still have to come from the engine.
+The core does not call a model. `mustql review --ai` can inspect schema, write a MustQL query, run it, and draft commentary from the returned rows. Findings still have to come from the engine.

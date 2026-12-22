@@ -7,10 +7,15 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from tree_sitter import Language, Node, Parser
+import tree_sitter_c
+import tree_sitter_c_sharp
+import tree_sitter_cpp
 import tree_sitter_go
 import tree_sitter_java
 import tree_sitter_javascript
+import tree_sitter_php
 import tree_sitter_python
+import tree_sitter_ruby
 import tree_sitter_typescript
 
 from mustql.deps import collect_dependencies
@@ -29,6 +34,11 @@ TS_LANGUAGE = Language(tree_sitter_typescript.language_typescript())
 TSX_LANGUAGE = Language(tree_sitter_typescript.language_tsx())
 GO_LANGUAGE = Language(tree_sitter_go.language())
 JAVA_LANGUAGE = Language(tree_sitter_java.language())
+CSHARP_LANGUAGE = Language(tree_sitter_c_sharp.language())
+RUBY_LANGUAGE = Language(tree_sitter_ruby.language())
+PHP_LANGUAGE = Language(tree_sitter_php.language_php())
+C_LANGUAGE = Language(tree_sitter_c.language())
+CPP_LANGUAGE = Language(tree_sitter_cpp.language())
 
 PARSERS = {
     "python": Parser(PY_LANGUAGE),
@@ -37,6 +47,11 @@ PARSERS = {
     "tsx": Parser(TSX_LANGUAGE),
     "go": Parser(GO_LANGUAGE),
     "java": Parser(JAVA_LANGUAGE),
+    "csharp": Parser(CSHARP_LANGUAGE),
+    "ruby": Parser(RUBY_LANGUAGE),
+    "php": Parser(PHP_LANGUAGE),
+    "c": Parser(C_LANGUAGE),
+    "cpp": Parser(CPP_LANGUAGE),
 }
 
 FUNCTION_TYPES = {
@@ -64,6 +79,11 @@ FUNCTION_TYPES = {
     },
     "go": {"function_declaration", "method_declaration"},
     "java": {"method_declaration", "constructor_declaration"},
+    "csharp": {"method_declaration", "constructor_declaration", "local_function_statement"},
+    "ruby": {"method", "singleton_method"},
+    "php": {"function_definition", "method_declaration"},
+    "c": {"function_definition"},
+    "cpp": {"function_definition"},
 }
 
 CALL_TYPES = {
@@ -73,6 +93,11 @@ CALL_TYPES = {
     "tsx": {"call_expression"},
     "go": {"call_expression"},
     "java": {"method_invocation"},
+    "csharp": {"invocation_expression"},
+    "ruby": {"call"},
+    "php": {"function_call_expression", "member_call_expression", "scoped_call_expression"},
+    "c": {"call_expression"},
+    "cpp": {"call_expression"},
 }
 
 ASSIGN_TYPES = {
@@ -82,6 +107,11 @@ ASSIGN_TYPES = {
     "tsx": {"assignment_expression", "variable_declarator"},
     "go": {"short_var_declaration", "assignment_statement"},
     "java": {"assignment_expression", "variable_declarator"},
+    "csharp": {"assignment_expression", "variable_declarator", "local_declaration_statement"},
+    "ruby": {"assignment"},
+    "php": {"assignment_expression"},
+    "c": {"init_declarator", "assignment_expression"},
+    "cpp": {"init_declarator", "assignment_expression"},
 }
 
 CLASS_TYPES = {
@@ -91,6 +121,11 @@ CLASS_TYPES = {
     "tsx": {"class_declaration"},
     "go": {"type_declaration"},
     "java": {"class_declaration", "interface_declaration", "enum_declaration"},
+    "csharp": {"class_declaration", "interface_declaration", "struct_declaration"},
+    "ruby": {"class", "module"},
+    "php": {"class_declaration", "interface_declaration"},
+    "c": {"struct_specifier"},
+    "cpp": {"class_specifier", "struct_specifier"},
 }
 
 LITERAL_TYPES = {
@@ -100,6 +135,11 @@ LITERAL_TYPES = {
     "tsx": {"string", "template_string", "number"},
     "go": {"interpreted_string_literal", "raw_string_literal", "int_literal", "float_literal"},
     "java": {"string_literal", "decimal_integer_literal", "decimal_floating_point_literal"},
+    "csharp": {"string_literal", "integer_literal", "real_literal"},
+    "ruby": {"string", "integer", "float"},
+    "php": {"string", "encapsed_string", "integer", "float"},
+    "c": {"string_literal", "number_literal"},
+    "cpp": {"string_literal", "number_literal"},
 }
 
 COMMENT_TYPES = {
@@ -109,6 +149,11 @@ COMMENT_TYPES = {
     "tsx": {"comment"},
     "go": {"comment"},
     "java": {"line_comment", "block_comment"},
+    "csharp": {"comment"},
+    "ruby": {"comment"},
+    "php": {"comment"},
+    "c": {"comment"},
+    "cpp": {"comment"},
 }
 
 RETURN_TYPES = {
@@ -118,6 +163,11 @@ RETURN_TYPES = {
     "tsx": {"return_statement"},
     "go": {"return_statement"},
     "java": {"return_statement"},
+    "csharp": {"return_statement"},
+    "ruby": {"return"},
+    "php": {"return_statement"},
+    "c": {"return_statement"},
+    "cpp": {"return_statement"},
 }
 
 
@@ -187,8 +237,16 @@ class Extractor:
             self.result.add("Dependencies", row)
 
     def _finish(self) -> None:
+        from mustql.flow import emit_program_flows
+        from mustql.resolve import resolve_names
+
+        from mustql.flow import emit_resolved_local_flows
+
+        resolve_names(self.result)
         _emit_call_edges(self.result)
+        emit_resolved_local_flows(self.result)
         _emit_cross_function_flows(self.result)
+        emit_program_flows(self.result)
 
     def _extract_file(self, path: Path, root: Path) -> None:
         language = LANGUAGE_BY_SUFFIX.get(path.suffix.lower())
@@ -271,21 +329,46 @@ class FileWalker:
             self._record_comment(node)
         if node.type in RETURN_TYPES[self.parser_key]:
             self._record_return(node, function_id, function_name)
+        if node.type in {
+            "identifier",
+            "variable_name",
+            "subscript",
+            "subscript_expression",
+            "member_access_expression",
+            "member_expression",
+            "attribute",
+            "element_access_expression",
+        }:
+            self._record_source_expr(node, function_id, function_name)
+        if node.type in {
+            "require_expression",
+            "require_once_expression",
+            "include_expression",
+            "include_once_expression",
+        }:
+            self._record_php_include(node)
         if node.type in {"import_statement", "import_from_statement"}:
             self._record_python_import(node)
         if node.type == "import_statement" and self.language not in {"python", "go", "java"}:
             self._record_js_import(node)
-        if node.type == "import_declaration" and self.language in {"go", "java"}:
+        if node.type in {"import_declaration", "using_directive", "namespace_use_declaration", "preproc_include"} and self.language in {
+            "go",
+            "java",
+            "csharp",
+            "php",
+            "c",
+            "cpp",
+        }:
             self._record_mod_import(node)
-        if node.type == "call_expression" and self.language not in {"python", "go"}:
+        if node.type in {"call_expression", "call"} and self.language not in {"python", "go"}:
             self._record_require(node)
         for child in node.children:
             self.walk(child, function_id, function_name)
 
     def _record_function(self, node: Node) -> tuple[int, str]:
         name_node = _child_field(node, "name")
-        name = _text(name_node, self.source) or "<anonymous>"
-        params_node = _child_field(node, "parameters")
+        name = _text(name_node, self.source) or _nested_name(node, self.source) or "<anonymous>"
+        params_node = _child_field(node, "parameters") or _nested_params(node)
         params = _text(params_node, self.source)
         param_count = 0
         if params_node is not None:
@@ -305,6 +388,8 @@ class FileWalker:
                     "rest_pattern",
                     "parameter_declaration",
                     "formal_parameter",
+                    "parameter",
+                    "simple_parameter",
                 }
             )
         row = {
@@ -325,7 +410,7 @@ class FileWalker:
         return function_id, name
 
     def _record_class(self, node: Node) -> None:
-        name = _text(_child_field(node, "name"), self.source) or "<anonymous>"
+        name = _text(_child_field(node, "name"), self.source) or _nested_name(node, self.source) or "<anonymous>"
         self.result.add(
             "Classes",
             {
@@ -339,21 +424,27 @@ class FileWalker:
         )
 
     def _record_parameters(self, node: Node, function_id: int, function_name: str) -> None:
-        params_node = _child_field(node, "parameters")
+        params_node = _child_field(node, "parameters") or _nested_params(node)
         if params_node is None:
             return
         index = 0
         for child in params_node.children:
             name = ""
-            if child.type in {"identifier", "required_parameter", "optional_parameter"}:
+            if child.type in {"identifier", "variable_name", "required_parameter", "optional_parameter"}:
                 name = _text(_child_field(child, "pattern") or _child_field(child, "name") or child, self.source)
-                if child.type == "identifier":
+                if child.type in {"identifier", "variable_name"}:
                     name = _text(child, self.source)
-            elif child.type in {"parameter_declaration", "formal_parameter", "typed_parameter", "default_parameter"}:
+            elif child.type in {
+                "parameter_declaration",
+                "formal_parameter",
+                "typed_parameter",
+                "default_parameter",
+                "parameter",
+                "simple_parameter",
+            }:
                 name = _text(_child_field(child, "name"), self.source)
                 if not name:
-                    idents = [c for c in child.children if c.type == "identifier"]
-                    name = _text(idents[-1], self.source) if idents else ""
+                    name = _last_identifier(child, self.source)
             if not name or name in {"(", ")", ","}:
                 continue
             self.result.add(
@@ -400,6 +491,52 @@ class FileWalker:
             },
         )
 
+    def _record_source_expr(self, node: Node, function_id: int, function_name: str) -> None:
+        text = _text(node, self.source)
+        if not text or len(text) > 80:
+            return
+        kind = classify_source(text)
+        if not kind:
+            return
+        key = (self.file, _line(node), text)
+        existing = getattr(self, "_source_keys", None)
+        if existing is None:
+            self._source_keys = set()
+            existing = self._source_keys
+        if key in existing:
+            return
+        existing.add(key)
+        self.result.add(
+            "Sources",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "FunctionId": function_id,
+                "Function": function_name,
+                "Kind": kind,
+                "Name": text,
+                "StartLine": _line(node),
+                "Text": text,
+            },
+        )
+
+    def _record_php_include(self, node: Node) -> None:
+        text = _text(node, self.source)
+        module = text.split("(", 1)[-1].strip(" ;)'\"")
+        self.result.add(
+            "Imports",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "Module": module,
+                "Name": module,
+                "Alias": "",
+                "StartLine": _line(node),
+            },
+        )
+
     def _record_return(self, node: Node, function_id: int, function_name: str) -> None:
         value = _text(node, self.source)
         self.result.add(
@@ -432,19 +569,39 @@ class FileWalker:
         )
 
     def _callee_name(self, node: Node) -> str:
-        if self.language == "java":
-            name = _text(_child_field(node, "name"), self.source)
-            obj = _child_field(node, "object")
-            if obj is not None:
-                return f"{_text(obj, self.source)}.{name}"
+        if self.language in {"java", "csharp"}:
+            name = _text(_child_field(node, "name") or _child_field(node, "function"), self.source)
+            obj = _child_field(node, "object") or _child_field(node, "expression")
+            if obj is not None and name:
+                return f"{_text(obj, self.source)}.{name.split('.')[-1]}"
             return name
-        return _text(_child_field(node, "function"), self.source)
+        if self.language == "ruby":
+            method = _child_field(node, "method") or _child_field(node, "name")
+            receiver = _child_field(node, "receiver")
+            name = _text(method, self.source)
+            if not name:
+                idents = [child for child in node.children if child.type in {"identifier", "constant"}]
+                name = _text(idents[-1], self.source) if idents else _text(node, self.source)
+            if receiver is not None:
+                return f"{_text(receiver, self.source)}.{name}"
+            return name
+        function = _child_field(node, "function") or _child_field(node, "name")
+        return _text(function, self.source)
 
     def _args(self, node: Node) -> list[Node]:
         args = _child_field(node, "arguments")
         if args is None:
             return []
-        return [child for child in args.children if child.type not in {",", "(", ")"}]
+        skip = {",", "(", ")", "argument"}
+        items = []
+        for child in args.children:
+            if child.type in {",", "(", ")"}:
+                continue
+            if child.type == "argument" and child.children:
+                items.append(child.children[-1] if child.children[-1].type != "," else child)
+            else:
+                items.append(child)
+        return items
 
     def _record_call(self, node: Node, function_id: int, function_name: str) -> None:
         callee = self._callee_name(node)
@@ -458,6 +615,7 @@ class FileWalker:
                 "FunctionId": function_id,
                 "Function": function_name,
                 "Callee": callee,
+                "ResolvedCallee": callee,
                 "ArgCount": len(args),
                 "StartLine": _line(node),
                 "EndLine": _end_line(node),
@@ -522,6 +680,17 @@ class FileWalker:
             return _text(_child_field(node, "left"), self.source), _child_field(node, "right")
         if node.type in {"short_var_declaration", "assignment_statement"}:
             return _text(_child_field(node, "left"), self.source), _child_field(node, "right")
+        if node.type == "init_declarator":
+            target = _text(_child_field(node, "declarator"), self.source)
+            value = _child_field(node, "value")
+            return target.replace("*", "").strip(), value
+        if node.type == "local_declaration_statement":
+            text = _text(node, self.source)
+            if "=" in text:
+                left, right = text.split("=", 1)
+                target = left.strip().split()[-1]
+                return target, node
+            return "", None
         return "", None
 
     def _record_assignment(self, node: Node, function_id: int, function_name: str) -> None:
@@ -664,7 +833,7 @@ class FileWalker:
 
     def _record_require(self, node: Node) -> None:
         callee = self._callee_name(node)
-        if callee != "require":
+        if callee not in {"require", "require_relative"}:
             return
         args = self._args(node)
         module = _text(args[0], self.source).strip("'\"") if args else ""
@@ -823,7 +992,7 @@ def _emit_call_edges(result: ExtractResult) -> None:
     for function in result.tables["Functions"]:
         functions_by_name.setdefault(function["Name"], []).append(function)
     for call in result.tables["Calls"]:
-        short = str(call.get("Callee") or "").split(".")[-1]
+        short = str(call.get("ResolvedCallee") or call.get("Callee") or "").split(".")[-1]
         candidates = functions_by_name.get(short) or []
         same_file = [item for item in candidates if item["File"] == call["File"]]
         target = (same_file or candidates or [None])[0]
@@ -963,6 +1132,49 @@ def _tainted_names(
                     names.add(target)
                     changed = True
     return names
+
+
+def _nested_name(node: Node, source: bytes) -> str:
+    declarator = _child_field(node, "declarator")
+    if declarator is not None:
+        ident = _child_field(declarator, "declarator") or declarator
+        text = _text(ident, source)
+        return text.split("(")[0].replace("*", "").strip()
+    for child in node.children:
+        if child.type in {"identifier", "name", "constant"}:
+            return _text(child, source)
+    return ""
+
+
+def _nested_params(node: Node) -> Node | None:
+    for field in ("parameters", "parameter_list"):
+        params = _child_field(node, field)
+        if params is not None:
+            return params
+    declarator = _child_field(node, "declarator")
+    if declarator is not None:
+        for field in ("parameters", "parameter_list"):
+            params = _child_field(declarator, field)
+            if params is not None:
+                return params
+    for child in node.children:
+        if child.type in {"parameter_list", "formal_parameters", "method_parameters"}:
+            return child
+        nested = _nested_params(child) if child.type in {"function_declarator", "pointer_declarator"} else None
+        if nested is not None:
+            return nested
+    return None
+
+
+def _last_identifier(node: Node, source: bytes) -> str:
+    found = ""
+    if node.type in {"identifier", "variable_name", "name"}:
+        found = _text(node, source)
+    for child in node.children:
+        nested = _last_identifier(child, source)
+        if nested:
+            found = nested
+    return found
 
 
 def extract(path: str | Path) -> ExtractResult:
