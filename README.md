@@ -33,6 +33,7 @@ mustql scan --intel
 mustql review
 mustql baseline write --path examples/vulnerable
 mustql scan --path examples/vulnerable --baseline
+mustql scan --path examples/vulnerable --diff origin/main
 mustql scan --format cef --out findings.cef
 mustql scan --send webhook --url https://siem.example/ingest
 mustql scan --send crowdstrike
@@ -44,17 +45,16 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.8 does
+## What version 0.9 does
 
 - Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ into shared tables
-- Reads Python, npm, Go, Maven, Gradle, NuGet, RubyGems, and Composer manifests
-- Tracks argument-aware flows, resolves imported callees, and walks the call graph
-- Loads repo models from `mustql.yaml` and repo packs from `.mustql/packs` or `mustql-packs`
-- Supports `fn` query functions, baselines, suppressions, and `mustql:ignore` comments
-- Matches CVEs and marks package reachability plus known vulnerable API calls
-- Ships a GitHub Action that uploads SARIF to code scanning
+- Tracks field-sensitive and index-sensitive taint through `Accesses` such as `obj.cmd` and `args[0]`
+- Records `Branches` and `Guards` so queries can hunt sinks that have no auth check
+- Supports a `flow` operator for query-time source-to-sink matching
+- Ships flow packs for path, HTML, SSRF, SSTI, XXE, redirect, crypto, and TLS
+- Supports `mustql scan --diff` and stable SARIF fingerprints for pull requests
+- Reads manifests, repo models, repo packs, baselines, suppressions, and CVE reachability
 - Emits SARIF and SIEM formats, including CrowdStrike Falcon Next-Gen SIEM
-- Offers `mustql review` for an engine-backed summary, with optional AI that can draft a query
 
 ## Docs
 

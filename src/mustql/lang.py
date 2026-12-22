@@ -7,6 +7,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
+from mustql.qflow import query_flows
+
 
 class MustQLError(Exception):
     """Raised when a MustQL query cannot be parsed or evaluated."""
@@ -55,6 +57,7 @@ KEYWORDS = {
     "make_set",
     "make_list",
     "graph",
+    "flow",
     "from",
     "to",
     "depth",
@@ -237,6 +240,13 @@ class Parser:
         if self._check_keyword("search"):
             self._advance()
             return ("search", self._primary())
+        if self._check_keyword("flow"):
+            self._advance()
+            self._expect_keyword("from")
+            left = self._flow_input()
+            self._expect_keyword("to")
+            right = self._flow_input()
+            return ("flow", left, right)
         table = self._expect_ident("a table or function name")
         if self._check("("):
             self._advance()
@@ -251,6 +261,13 @@ class Parser:
         return items
 
     def _union_input(self) -> Any:
+        if self._check("("):
+            self._advance()
+            query = Parser(self._subquery_tokens())._query_until_eof()
+            return ("query", query)
+        return ("table", self._expect_ident("a table name"))
+
+    def _flow_input(self) -> Any:
         if self._check("("):
             self._advance()
             query = Parser(self._subquery_tokens())._query_until_eof()
@@ -310,6 +327,7 @@ class Parser:
                 "search",
                 "count",
                 "graph",
+                "flow",
             }:
                 cols = self._ident_list()
             return ("distinct", cols)
@@ -321,6 +339,9 @@ class Parser:
             return ("count",)
         if op == "graph":
             return self._graph()
+        if op == "flow":
+            self._expect_keyword("to")
+            return ("flow-op", self._flow_input())
         raise MustQLError(f"Unknown operator '{token.value}' at position {token.pos}.")
 
     def _graph(self) -> Any:
@@ -794,6 +815,8 @@ def _source_rows(source: Any, tables: dict[str, list[dict]]) -> list[dict]:
         return [dict(row) for row in tables[table]]
     if kind == "union":
         return _union_rows(source[1], tables)
+    if kind == "flow":
+        return query_flows(_flow_rows(source[1], tables), _flow_rows(source[2], tables), tables)
     if kind == "search":
         needle = _as_text(eval_expr(source[1], {})).lower()
         rows = []
@@ -807,6 +830,12 @@ def _source_rows(source: Any, tables: dict[str, list[dict]]) -> list[dict]:
                     rows.append(item)
         return rows
     raise MustQLError(f"Unsupported query source '{kind}'.")
+
+
+def _flow_rows(item: Any, tables: dict[str, list[dict]]) -> list[dict]:
+    if item[0] == "table":
+        return _source_rows(item, tables)
+    return execute(item[1], tables)
 
 
 def _union_rows(inputs: list[Any], tables: dict[str, list[dict]]) -> list[dict]:
@@ -889,6 +918,8 @@ def apply_operator(operator: Any, rows: list[dict], tables: dict[str, list[dict]
         return [{"Count": len(rows)}]
     if kind == "graph":
         return _graph(rows, tables, operator[1], operator[2], operator[3])
+    if kind == "flow-op":
+        return query_flows(rows, _flow_rows(operator[1], tables), tables)
     raise MustQLError(f"Unsupported operator '{kind}'.")
 
 

@@ -1,0 +1,9 @@
+// @id mustql/remote-to-redirect
+// @name Remote input reaches a redirect
+// @severity warning
+// @description Remote or external input flows to a redirect target.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "redirect"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

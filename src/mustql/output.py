@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
 import json
 from typing import Any
@@ -70,11 +71,19 @@ def to_sarif(findings: list[dict], tool_version: str) -> dict[str, Any]:
                 "cve": finding.get("Cve") or "",
             },
         }
+        line = int(finding.get("Line") or finding.get("SinkLine") or finding.get("StartLine") or 1)
+        fingerprint = _fingerprint(finding, rule_id)
         results.append(
             {
                 "ruleId": rule_id,
                 "level": _sarif_level(finding.get("Severity")),
                 "message": {"text": finding.get("Message") or rule_id},
+                "partialFingerprints": {
+                    "mustqlFindingV1": fingerprint,
+                    "primaryLocationLineHash": hashlib.sha256(
+                        f"{rule_id}|{finding.get('File') or ''}|{line}".encode("utf-8")
+                    ).hexdigest(),
+                },
                 "properties": {
                     "cwe": finding.get("Cwe") or "",
                     "cve": finding.get("Cve") or "",
@@ -84,7 +93,7 @@ def to_sarif(findings: list[dict], tool_version: str) -> dict[str, Any]:
                         "physicalLocation": {
                             "artifactLocation": {"uri": finding.get("File") or ""},
                             "region": {
-                                "startLine": int(finding.get("Line") or finding.get("SinkLine") or finding.get("StartLine") or 1)
+                                "startLine": line
                             },
                         }
                     }
@@ -108,6 +117,19 @@ def to_sarif(findings: list[dict], tool_version: str) -> dict[str, Any]:
             }
         ],
     }
+
+
+def _fingerprint(finding: dict[str, Any], rule_id: str) -> str:
+    payload = "|".join(
+        [
+            rule_id,
+            str(finding.get("File") or ""),
+            str(finding.get("Function") or ""),
+            str(finding.get("Path") or ""),
+            str(finding.get("Message") or ""),
+        ]
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
 def _sarif_level(severity: Any) -> str:

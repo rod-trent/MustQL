@@ -107,6 +107,26 @@ SINK_NAMES: dict[str, str] = {
     "strcpy": "path",
     "mysqli_query": "sql",
     "mysql_query": "sql",
+    "render_template_string": "ssti",
+    "jinja2.Template": "ssti",
+    "ejs.render": "ssti",
+    "pug.render": "ssti",
+    "Handlebars.compile": "ssti",
+    "etree.parse": "xxe",
+    "xml.etree.ElementTree.parse": "xxe",
+    "DocumentBuilder.parse": "xxe",
+    "simplexml_load_string": "xxe",
+    "Nokogiri": "xxe",
+    "redirect": "redirect",
+    "HttpResponseRedirect": "redirect",
+    "res.redirect": "redirect",
+    "hashlib.md5": "crypto",
+    "hashlib.sha1": "crypto",
+    "md5": "crypto",
+    "sha1": "crypto",
+    "DES.new": "crypto",
+    "ssl._create_unverified_context": "tls",
+    "_create_unverified_context": "tls",
 }
 
 SANITIZER_NAMES: set[str] = {
@@ -118,6 +138,23 @@ SANITIZER_NAMES: set[str] = {
     "encodeURI",
     "bleach.clean",
     "validator.escape",
+}
+
+GUARD_NAMES: set[str] = {
+    "login_required",
+    "requires_auth",
+    "require_login",
+    "is_authenticated",
+    "authenticated",
+    "current_user",
+    "authorize",
+    "permission_required",
+    "has_perm",
+    "check_auth",
+    "verify_token",
+    "require_permission",
+    "before_action",
+    "authenticate",
 }
 
 SKIP_DIRS: set[str] = {
@@ -162,6 +199,7 @@ LANGUAGE_BY_SUFFIX: dict[str, str] = {
 _DEFAULT_SOURCES = dict(SOURCE_NAMES)
 _DEFAULT_SINKS = dict(SINK_NAMES)
 _DEFAULT_SANITIZERS = set(SANITIZER_NAMES)
+_DEFAULT_GUARDS = set(GUARD_NAMES)
 
 MODEL_FILES = (
     "mustql.yaml",
@@ -182,6 +220,8 @@ def reset_models() -> None:
     SINK_NAMES.update(_DEFAULT_SINKS)
     SANITIZER_NAMES.clear()
     SANITIZER_NAMES.update(_DEFAULT_SANITIZERS)
+    GUARD_NAMES.clear()
+    GUARD_NAMES.update(_DEFAULT_GUARDS)
 
 
 def load_repo_models(root: Path) -> Path | None:
@@ -205,6 +245,11 @@ def apply_models(data: dict) -> None:
         sanitizers = list(sanitizers)
     for name in sanitizers:
         SANITIZER_NAMES.add(str(name))
+    guards = data.get("guards") or []
+    if isinstance(guards, dict):
+        guards = list(guards)
+    for name in guards:
+        GUARD_NAMES.add(str(name))
 
 
 def _read_model_file(path: Path) -> dict:
@@ -219,7 +264,7 @@ def _read_model_file(path: Path) -> dict:
 
 
 def _parse_simple_yaml(text: str) -> dict:
-    data: dict = {"sources": {}, "sinks": {}, "sanitizers": []}
+    data: dict = {"sources": {}, "sinks": {}, "sanitizers": [], "guards": []}
     section = ""
     for raw in text.splitlines():
         line = raw.split("#", 1)[0].rstrip()
@@ -232,12 +277,12 @@ def _parse_simple_yaml(text: str) -> dict:
         if section in {"sources", "sinks"} and ":" in stripped:
             name, value = stripped.split(":", 1)
             data[section][name.strip().strip("\"'")] = value.strip().strip("\"'") or "remote"
-        elif section == "sanitizers":
+        elif section in {"sanitizers", "guards"}:
             item = stripped[1:].strip() if stripped.startswith("-") else stripped
             if ":" in item:
                 item = item.split(":", 1)[0]
             if item:
-                data["sanitizers"].append(item.strip("\"'"))
+                data[section].append(item.strip("\"'"))
     return data
 
 
@@ -284,3 +329,15 @@ def is_sanitizer(name: str) -> bool:
     if name in SANITIZER_NAMES:
         return True
     return name.split(".")[-1] in SANITIZER_NAMES
+
+
+def is_guard(name: str) -> bool:
+    if not name:
+        return False
+    if name in GUARD_NAMES:
+        return True
+    short = name.split(".")[-1]
+    if short in GUARD_NAMES:
+        return True
+    lowered = name.lower()
+    return any(guard.lower() in lowered for guard in GUARD_NAMES)

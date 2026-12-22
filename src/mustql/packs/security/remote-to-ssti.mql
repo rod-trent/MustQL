@@ -1,0 +1,9 @@
+// @id mustql/remote-to-ssti
+// @name Remote input reaches a template
+// @severity error
+// @description Remote or external input flows to a server-side template API.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "ssti"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

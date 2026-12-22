@@ -26,9 +26,15 @@ Flows
 | `mustql/command-sinks` | Command execution APIs |
 | `mustql/remote-to-helper` | Remote input passed into a helper that reaches a sink |
 | `mustql/hardcoded-secret` | Secret-like string literals |
-| `mustql/path-sinks` | File open and read APIs |
-| `mustql/html-sinks` | HTML write APIs such as `innerHTML` |
-| `mustql/ssrf-sinks` | Outbound HTTP APIs |
+| `mustql/remote-to-path` | Input flows to a file open or read API |
+| `mustql/remote-to-html` | Input flows to an HTML write API such as `innerHTML` |
+| `mustql/remote-to-ssrf` | Input flows to an outbound HTTP API |
+| `mustql/remote-to-ssti` | Input flows to a server-side template API |
+| `mustql/remote-to-xxe` | Input flows to an XML parser |
+| `mustql/remote-to-redirect` | Input flows to a redirect target |
+| `mustql/insecure-crypto` | Weak hash or cipher APIs such as MD5 or SHA-1 |
+| `mustql/insecure-tls` | TLS verification disabled |
+| `mustql/unguarded-code-sink` | Code sink in a function with no modeled guard |
 
 ```bash
 mustql packs

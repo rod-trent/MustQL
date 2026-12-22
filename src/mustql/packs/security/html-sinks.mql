@@ -1,7 +1,0 @@
-// @id mustql/html-sinks
-// @name HTML injection sink
-// @severity warning
-// @description An HTML write API such as innerHTML or document.write was called.
-Sinks
-| where Kind == "html"
-| project File, Function, Callee, StartLine

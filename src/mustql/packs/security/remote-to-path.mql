@@ -1,0 +1,9 @@
+// @id mustql/remote-to-path
+// @name Remote input reaches a file path
+// @severity error
+// @description Remote or external input flows to a file open or read API.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "path"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

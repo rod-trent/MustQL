@@ -1,0 +1,9 @@
+// @id mustql/remote-to-html
+// @name Remote input reaches HTML
+// @severity error
+// @description Remote or external input flows to an HTML write API such as innerHTML.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "html"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

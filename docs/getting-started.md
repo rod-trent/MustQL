@@ -58,12 +58,13 @@ mustql extract examples/vulnerable
 mustql query 'Flows | where SourceKind == "remote" | project File, Function, Path'
 ```
 
-You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`. You should also see helper, return, multi-hop, alias, argument-aware, and cross-file flows, plus C#, Ruby, PHP, C, and C++ call sites, and a hardcoded sample key.
+You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`. You should also see helper, return, multi-hop, alias, argument-aware, field, index, and cross-file flows, plus C#, Ruby, PHP, C, and C++ call sites, and a hardcoded sample key.
 
 Walk the sample call graph:
 
 ```bash
 mustql query 'Functions | where Name == "search_deep" | graph Caller to Callee depth 4'
+mustql query 'Sources | where Kind == "remote" | flow to (Sinks | where Kind == "code")'
 ```
 
 A repository can add models in `mustql.yaml`:
@@ -75,6 +76,8 @@ sinks:
   run_user_code: code
 sanitizers:
   - scrub_user_value
+guards:
+  - require_login
 ```
 
 The sample also pins packages with public CVEs:

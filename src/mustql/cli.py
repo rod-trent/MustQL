@@ -54,6 +54,7 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--baseline", action="store_true", help="Hide findings already stored in the baseline.")
     scan_p.add_argument("--baseline-file", help="Baseline JSON path. Defaults to <repo>/.mustql/baseline.json.")
     scan_p.add_argument("--suppressions", help="Suppressions JSON path. Defaults to <repo>/.mustql/suppressions.json.")
+    scan_p.add_argument("--diff", help="Only report findings in files changed against this git ref.")
 
     baseline_p = sub.add_parser("baseline", help="Write a findings baseline for later scans.")
     baseline_sub = baseline_p.add_subparsers(dest="baseline_command", required=True)
@@ -204,6 +205,7 @@ def _dispatch(args: argparse.Namespace) -> int:
             baseline=args.baseline,
             baseline_file=args.baseline_file,
             suppressions_file=args.suppressions,
+            diff=args.diff,
         )
         events = normalize_findings(
             findings,

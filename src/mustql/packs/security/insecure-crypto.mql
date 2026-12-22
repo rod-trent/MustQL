@@ -1,0 +1,7 @@
+// @id mustql/insecure-crypto
+// @name Weak hash or cipher
+// @severity warning
+// @description A weak hash or cipher API such as MD5, SHA-1, or DES was called.
+Sinks
+| where Kind == "crypto"
+| project File, Function, Callee, StartLine

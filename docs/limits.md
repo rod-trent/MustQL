@@ -1,6 +1,6 @@
 # Limits
 
-MustQL 0.8 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
+MustQL 0.9 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
 
 ## Extraction
 
@@ -11,8 +11,9 @@ MustQL 0.8 is a working code-query engine. It is broader than the first hunter, 
 
 ## Flows
 
-- Intra-function taint follows assignments inside one function.
+- Intra-function taint follows assignments inside one function, including field and index writes such as `obj.cmd` and `args[0]`.
 - Cross-function flows use call arguments and parameter indexes.
+- The `flow` operator matches sources to sinks at query time with the same name-based taint.
 - Helper hops, returned sources, returned parameters, and cross-file calls are included when names resolve.
 - The program-flow pass repeats for a bounded number of hops.
 - Source, sink, and sanitizer models are name-based. A repository can add names in `mustql.yaml`.
@@ -20,8 +21,9 @@ MustQL 0.8 is a working code-query engine. It is broader than the first hunter, 
 
 ## Language
 
-- The query language is a KQL-inspired pipeline language with `let`, `fn`, `union`, `search`, `graph`, and several join kinds.
+- The query language is a KQL-inspired pipeline language with `let`, `fn`, `union`, `search`, `graph`, `flow`, and several join kinds.
 - `graph` walks `CallEdges`. It is a bounded reachability walk.
+- `Branches` and `Guards` record control flow and modeled auth checks. Guard matching is name-based.
 
 ## Threat intelligence
 

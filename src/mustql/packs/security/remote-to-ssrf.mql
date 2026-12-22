@@ -1,0 +1,9 @@
+// @id mustql/remote-to-ssrf
+// @name Remote input reaches an outbound request
+// @severity error
+// @description Remote or external input flows to an outbound HTTP API.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "ssrf"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

@@ -22,6 +22,9 @@ Every supported language is extracted into the same tables. Queries target these
 | `Flows` | A source-to-sink path, including helper, return, and multi-hop flows |
 | `Dependencies` | A declared package from a manifest or lockfile |
 | `Threats` | A CVE or threat-intelligence match, with reachability |
+| `Accesses` | An attribute or index read or write |
+| `Branches` | A control-flow branch such as `if`, `switch`, or `try` |
+| `Guards` | A modeled auth, permission, or check site |
 
 ## Files
 
@@ -87,7 +90,7 @@ Every supported language is extracted into the same tables. Queries target these
 
 `Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Kind`, `Callee`, `StartLine`, `Text`
 
-`Kind` is `code`, `command`, `sql`, `deserialize`, `html`, `path`, or `ssrf`.
+`Kind` is `code`, `command`, `sql`, `deserialize`, `html`, `path`, `ssrf`, `ssti`, `xxe`, `redirect`, `crypto`, or `tls`.
 
 ## Sanitizers
 
@@ -108,6 +111,24 @@ Every supported language is extracted into the same tables. Queries target these
 `Id`, `Kind`, `ThreatId`, `Aliases`, `Severity`, `Summary`, `File`, `Package`, `Version`, `Ecosystem`, `Source`, `Cwe`, `Published`, `Modified`, `FirstSeen`, `Reachable`, `Evidence`, `ApiReachable`, `ApiEvidence`
 
 `Reachable` is true when a matching import or call is present. `Evidence` lists those imports and calls. `ApiReachable` is true when a known vulnerable API for that advisory is called. `ApiEvidence` lists those calls.
+
+## Accesses
+
+`Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Kind`, `Object`, `Name`, `Path`, `StartLine`
+
+`Kind` is `read` or `write`. `Path` is the full access such as `payload.cmd` or `slots[0]`.
+
+## Branches
+
+`Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Kind`, `Condition`, `StartLine`, `EndLine`
+
+`Kind` is `if`, `elif`, `else`, `unless`, `switch`, `case`, `try`, `catch`, `for`, or `while`.
+
+## Guards
+
+`Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Kind`, `Name`, `Condition`, `StartLine`
+
+`Kind` is `auth` or `check`.
 
 Inspect the live schema with:
 

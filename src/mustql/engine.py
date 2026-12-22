@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 from mustql.baseline import (
@@ -54,6 +55,7 @@ def scan_db(
     baseline: bool = False,
     baseline_file: str | Path | None = None,
     suppressions_file: str | Path | None = None,
+    diff: str | None = None,
 ) -> list[dict]:
     root = resolve_root(read_meta(db_path))
     tables = load_tables(db_path)
@@ -61,6 +63,8 @@ def scan_db(
     if intel:
         update_intel(db_path, offline=offline, intel_file=intel_file)
         findings.extend(threats_to_findings(table_rows(db_path, "Threats")))
+    if diff:
+        findings = filter_diff(findings, root, diff)
     baseline_path = Path(baseline_file) if baseline_file else default_baseline_path(root)
     suppressions_path = (
         Path(suppressions_file) if suppressions_file else default_suppressions_path(root)
@@ -86,3 +90,35 @@ def write_scan_baseline(
 
 def database_status(db_path: Path) -> dict:
     return {"database": str(db_path), "meta": read_meta(db_path), "counts": table_counts(db_path)}
+
+
+def changed_files(root: Path, ref: str) -> set[str]:
+    commands = [
+        ["git", "diff", "--name-only", f"{ref}...HEAD"],
+        ["git", "diff", "--name-only", ref],
+    ]
+    last_error = ""
+    for command in commands:
+        result = subprocess.run(
+            command,
+            cwd=root,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        if result.returncode == 0:
+            return {line.replace("\\", "/").strip() for line in result.stdout.splitlines() if line.strip()}
+        last_error = (result.stderr or result.stdout or "").strip()
+    raise RuntimeError(f"Could not list files changed against '{ref}'. {last_error}".strip())
+
+
+def filter_diff(findings: list[dict], root: Path, ref: str) -> list[dict]:
+    changed = changed_files(root, ref)
+    if not changed:
+        return []
+    kept = []
+    for finding in findings:
+        path = str(finding.get("File") or "").replace("\\", "/")
+        if path in changed or any(path.endswith("/" + item) or item.endswith("/" + path) for item in changed):
+            kept.append(finding)
+    return kept

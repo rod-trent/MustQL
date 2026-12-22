@@ -25,6 +25,7 @@ jobs:
           path: .
           pack: security
           baseline: "true"
+          diff: origin/main
 ```
 
 The action extracts the repository, runs the pack, writes SARIF, and uploads it with `github/codeql-action/upload-sarif`.
@@ -35,7 +36,10 @@ Inputs:
 - `pack` pack name, default `security`. Use `local` for repo packs.
 - `intel` set to `true` to include CVE matches
 - `baseline` set to `true` to hide findings already in the baseline
+- `diff` git ref used to keep findings in changed files only
 - `sarif-file` output path, default `mustql.sarif`
+
+SARIF results include `partialFingerprints.mustqlFindingV1` so GitHub code scanning can keep the same alert attached across runs.
 
 A scan with findings still uploads SARIF. The action fails only when MustQL exits with an error.
 

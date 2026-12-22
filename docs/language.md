@@ -1,6 +1,6 @@
 # MustQL language
 
-A query starts with a table, `union`, or `search`, then applies pipeline operators. `let` bindings can name intermediate results.
+A query starts with a table, `union`, `search`, or `flow`, then applies pipeline operators. `let` bindings can name intermediate results.
 
 ```mustql
 let Dangerous =
@@ -120,6 +120,21 @@ Functions
 ```
 
 `graph` walks `CallEdges` from the current rows and returns `Start`, `End`, `Depth`, and `Path`. The default walk is `Caller` to `Callee` with depth 8.
+
+### flow
+
+```mustql
+Sources
+| where Kind == "remote"
+| flow to (Sinks | where Kind == "sql")
+```
+
+```mustql
+flow from Sources to Sinks
+| where Sanitized == false
+```
+
+`flow` matches the current source rows to sink rows at query time. It follows assignments, including field and index writes, and one helper hop through `CallEdges`. The result columns match `Flows`.
 
 ### sort, top, take, count, distinct
 

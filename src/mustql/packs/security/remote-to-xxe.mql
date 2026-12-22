@@ -1,0 +1,9 @@
+// @id mustql/remote-to-xxe
+// @name Remote input reaches an XML parser
+// @severity error
+// @description Remote or external input flows to an XML parser that can expand entities.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "xxe"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

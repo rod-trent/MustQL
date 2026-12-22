@@ -1,0 +1,8 @@
+// @id mustql/insecure-tls
+// @name TLS verification disabled
+// @severity error
+// @description A call disables TLS certificate verification.
+union
+  (Sinks | where Kind == "tls"),
+  (Calls | where Text contains "verify=False" or Text contains "InsecureSkipVerify" or Text contains "rejectUnauthorized")
+| project File, Function, Callee, StartLine, Text

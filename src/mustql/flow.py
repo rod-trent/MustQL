@@ -217,10 +217,14 @@ def _tainted_names(
         for assign in assigns_by_fn.get(function_id, []):
             target = str(assign.get("Target") or "")
             value = str(assign.get("Value") or "")
-            if target and (classify_source(value) or any(mentions(name, value) for name in names)):
+            if target and (classify_source(value) or any(mentions(name, value) or name == value for name in names)):
                 if target not in names:
                     names.add(target)
                     changed = True
+            root = target.split(".")[0].split("[")[0] if target else ""
+            if root and root in names and target not in names:
+                names.add(target)
+                changed = True
     return names
 
 

@@ -2,7 +2,7 @@
 
 MustQL has these layers.
 
-1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ and emit shared tables. Manifests become `Dependencies`. Repo models, import aliases, argument rows, call edges, and program flows are resolved after the walk.
+1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ and emit shared tables, including `Accesses`, `Branches`, and `Guards`. Manifests become `Dependencies`. Repo models, import aliases, argument rows, call edges, and program flows are resolved after the walk.
 2. **Store.** Tables are written to a local SQLite database.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
 4. **Packs.** Built-in and repo packs produce findings and SARIF. Baselines and suppressions can hide known findings.
@@ -38,14 +38,14 @@ Language adapters map each syntax onto the same columns. A query written against
 The engine tracks taint inside one function, then walks the call graph:
 
 1. A modeled source marks a value.
-2. Assignments carry that mark forward.
+2. Assignments carry that mark forward, including field and index writes.
 3. A modeled sanitizer marks the value as sanitized.
 4. A modeled sink with a tainted argument emits a `Flows` row.
 5. Import aliases rewrite call names so `run_code` can resolve to `eval`.
 6. Call edges prefer the imported file, then the same file.
 7. Helper hops use the tainted argument index, then returned sources, returned parameters, and cross-file calls emit further `Flows` rows.
 
-This is a bounded program-flow pass. It is enough to hunt wrappers, short helper chains, and many local bugs.
+This is a bounded program-flow pass. It is enough to hunt wrappers, short helper chains, and many local bugs. Queries can also run `flow` to match sources and sinks at query time.
 
 ## AI
 

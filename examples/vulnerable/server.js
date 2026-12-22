@@ -15,3 +15,8 @@ function ping(req, res) {
   const host = req.query.host;
   res.send(host);
 }
+
+function show(req, res) {
+  const html = req.query.html;
+  document.body.innerHTML = html;
+}

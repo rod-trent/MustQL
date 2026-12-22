@@ -1,0 +1,8 @@
+// @id mustql/unguarded-code-sink
+// @name Code sink without a guard
+// @severity warning
+// @description A code sink sits in a function that has no modeled auth or permission guard.
+Sinks
+| where Kind == "code"
+| join kind=leftanti (Guards) on FunctionId
+| project File, Function, Callee, StartLine

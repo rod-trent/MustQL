@@ -25,6 +25,7 @@ from mustql.models import (
     SKIP_DIRS,
     classify_sink,
     classify_source,
+    is_guard,
     is_sanitizer,
     load_repo_models,
     reset_models,
@@ -143,6 +144,67 @@ LITERAL_TYPES = {
     "php": {"string", "encapsed_string", "integer", "float"},
     "c": {"string_literal", "number_literal"},
     "cpp": {"string_literal", "number_literal"},
+}
+
+ACCESS_TYPES = {
+    "attribute",
+    "member_expression",
+    "member_access_expression",
+    "subscript",
+    "subscript_expression",
+    "element_access_expression",
+    "field_expression",
+    "selector_expression",
+    "index_expression",
+    "field_access",
+    "array_access",
+    "element_reference",
+}
+
+BRANCH_TYPES = {
+    "if_statement",
+    "elif_clause",
+    "else_clause",
+    "if",
+    "unless",
+    "switch_statement",
+    "switch_expression",
+    "expression_switch_statement",
+    "type_switch_statement",
+    "case",
+    "when",
+    "try_statement",
+    "try",
+    "catch_clause",
+    "rescue",
+    "for_statement",
+    "for",
+    "while_statement",
+    "while",
+    "do_statement",
+}
+
+BRANCH_KIND = {
+    "if_statement": "if",
+    "elif_clause": "elif",
+    "else_clause": "else",
+    "if": "if",
+    "unless": "unless",
+    "switch_statement": "switch",
+    "switch_expression": "switch",
+    "expression_switch_statement": "switch",
+    "type_switch_statement": "switch",
+    "case": "case",
+    "when": "case",
+    "try_statement": "try",
+    "try": "try",
+    "catch_clause": "catch",
+    "rescue": "catch",
+    "for_statement": "for",
+    "for": "for",
+    "while_statement": "while",
+    "while": "while",
+    "do_statement": "while",
 }
 
 COMMENT_TYPES = {
@@ -333,6 +395,12 @@ class FileWalker:
             self._record_call(node, function_id, function_name)
         if node.type in ASSIGN_TYPES[self.parser_key]:
             self._record_assignment(node, function_id, function_name)
+        if node.type in ACCESS_TYPES:
+            self._record_access(node, function_id, function_name)
+        if node.type in BRANCH_TYPES:
+            self._record_branch(node, function_id, function_name)
+        if node.type == "decorator":
+            self._record_guard_text(_text(node, self.source).lstrip("@"), node, function_id, function_name, "auth")
         if node.type in LITERAL_TYPES[self.parser_key]:
             self._record_literal(node, function_id, function_name)
         if node.type in COMMENT_TYPES[self.parser_key]:
@@ -695,6 +763,8 @@ class FileWalker:
                     "Text": _text(node, self.source),
                 },
             )
+        if is_guard(callee):
+            self._record_guard_text(callee, node, function_id, function_name, "auth")
 
     def _assignment_parts(self, node: Node) -> tuple[str, Node | None]:
         if node.type == "assignment":
@@ -738,6 +808,24 @@ class FileWalker:
                 "StartLine": _line(node),
             },
         )
+        if _is_access_path(target):
+            self._add_access("write", target, node, function_id, function_name)
+        sink_kind = classify_sink(target, self.language) or classify_sink(target.split(".")[-1], self.language)
+        if sink_kind:
+            self.result.add(
+                "Sinks",
+                {
+                    "FileId": self.file_id,
+                    "File": self.file,
+                    "Language": self.language,
+                    "FunctionId": function_id,
+                    "Function": function_name,
+                    "Kind": sink_kind,
+                    "Callee": target,
+                    "StartLine": _line(node),
+                    "Text": _text(node, self.source),
+                },
+            )
         source_kind = classify_source(value) or classify_source(target)
         if source_kind and classify_source(target):
             self.result.add(
@@ -754,6 +842,88 @@ class FileWalker:
                     "Text": _text(node, self.source),
                 },
             )
+
+    def _record_access(self, node: Node, function_id: int, function_name: str) -> None:
+        text = _text(node, self.source).strip()
+        if not _is_access_path(text):
+            return
+        kind = "write" if _is_write_access(node, self.parser_key) else "read"
+        if kind == "write":
+            return
+        self._add_access(kind, text, node, function_id, function_name)
+
+    def _add_access(
+        self,
+        kind: str,
+        path: str,
+        node: Node,
+        function_id: int,
+        function_name: str,
+    ) -> None:
+        obj, name = _access_parts(path)
+        self.result.add(
+            "Accesses",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "FunctionId": function_id,
+                "Function": function_name,
+                "Kind": kind,
+                "Object": obj,
+                "Name": name,
+                "Path": path,
+                "StartLine": _line(node),
+            },
+        )
+
+    def _record_branch(self, node: Node, function_id: int, function_name: str) -> None:
+        condition_node = (
+            _child_field(node, "condition")
+            or _child_field(node, "value")
+            or _child_field(node, "predicate")
+        )
+        condition = _text(condition_node, self.source) if condition_node is not None else ""
+        kind = BRANCH_KIND.get(node.type, node.type)
+        self.result.add(
+            "Branches",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "FunctionId": function_id,
+                "Function": function_name,
+                "Kind": kind,
+                "Condition": condition,
+                "StartLine": _line(node),
+                "EndLine": _end_line(node),
+            },
+        )
+        if condition and is_guard(condition):
+            self._record_guard_text(condition, node, function_id, function_name, "check")
+
+    def _record_guard_text(
+        self,
+        name: str,
+        node: Node,
+        function_id: int,
+        function_name: str,
+        kind: str,
+    ) -> None:
+        self.result.add(
+            "Guards",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "FunctionId": function_id,
+                "Function": function_name,
+                "Kind": kind,
+                "Name": name.split("(")[0].strip(),
+                "Condition": _text(node, self.source),
+                "StartLine": _line(node),
+            },
+        )
 
     def _record_python_import(self, node: Node) -> None:
         if self.language != "python":
@@ -916,6 +1086,29 @@ class FileWalker:
                 elif target in taint and not found:
                     # Overwritten with a clean value.
                     taint.pop(target, None)
+                sink_kind = classify_sink(target, self.language) or classify_sink(
+                    target.split(".")[-1], self.language
+                )
+                if sink_kind and found:
+                    path = " -> ".join(found.path + [target])
+                    self.result.add(
+                        "Flows",
+                        {
+                            "FileId": self.file_id,
+                            "File": self.file,
+                            "Language": self.language,
+                            "FunctionId": function_id,
+                            "Function": function_name,
+                            "SourceKind": found.source_kind,
+                            "Source": found.source,
+                            "SinkKind": sink_kind,
+                            "SinkCall": target.split(".")[-1],
+                            "Sanitized": found.sanitized,
+                            "StartLine": found.start_line,
+                            "SinkLine": _line(node),
+                            "Path": path,
+                        },
+                    )
 
         if node.type in CALL_TYPES[self.parser_key]:
             callee = self._callee_name(node)
@@ -987,7 +1180,16 @@ class FileWalker:
                     return found
         if node.type == "identifier" and text in taint:
             return taint[text]
-        if node.type in {"attribute", "member_expression", "subscript", "subscript_expression"}:
+        found = _lookup_taint(text, taint)
+        if found and node.type in ACCESS_TYPES | {"identifier"}:
+            return Taint(
+                source_kind=found.source_kind,
+                source=found.source,
+                start_line=found.start_line,
+                sanitized=found.sanitized,
+                path=found.path + ([text] if text not in found.path else []),
+            )
+        if node.type in ACCESS_TYPES:
             source_kind = classify_source(text)
             if source_kind:
                 return Taint(
@@ -996,16 +1198,6 @@ class FileWalker:
                     start_line=_line(node),
                     sanitized=False,
                     path=[text],
-                )
-            root = text.split(".")[0].split("[")[0]
-            if root in taint:
-                current = taint[root]
-                return Taint(
-                    source_kind=current.source_kind,
-                    source=current.source,
-                    start_line=current.start_line,
-                    sanitized=current.sanitized,
-                    path=current.path + [text],
                 )
         for child in node.children:
             found = self._taint_of(child, taint)
@@ -1149,6 +1341,7 @@ def _emit_cross_function_flows(result: ExtractResult) -> None:
         passed_indexes = _tainted_arg_indexes(result, call, tainted_names)
         if not passed_indexes:
             continue
+        call_text = str(call.get("Text") or "")
         source = next(
             (
                 item
@@ -1234,10 +1427,14 @@ def _tainted_names(
             value = str(assign.get("Value") or "")
             if not target:
                 continue
-            if classify_source(value) or any(mentions(name, value) for name in names):
+            if classify_source(value) or any(mentions(name, value) or name == value for name in names):
                 if target not in names:
                     names.add(target)
                     changed = True
+            root = target.split(".")[0].split("[")[0]
+            if root in names and target not in names:
+                names.add(target)
+                changed = True
     return names
 
 
@@ -1282,6 +1479,52 @@ def _last_identifier(node: Node, source: bytes) -> str:
         if nested:
             found = nested
     return found
+
+
+def _is_access_path(text: str) -> bool:
+    return bool(text) and ("." in text or "[" in text or "->" in text)
+
+
+def _access_parts(path: str) -> tuple[str, str]:
+    text = path.strip()
+    if "[" in text:
+        obj, rest = text.split("[", 1)
+        return obj.strip(), rest.rstrip("]").strip().strip("'\"")
+    if "->" in text:
+        obj, name = text.rsplit("->", 1)
+        return obj.strip(), name.strip()
+    if "." in text:
+        obj, name = text.rsplit(".", 1)
+        return obj.strip(), name.strip()
+    return text, text
+
+
+def _is_write_access(node: Node, parser_key: str) -> bool:
+    parent = node.parent
+    if parent is None or parent.type not in ASSIGN_TYPES[parser_key]:
+        return False
+    left = (
+        _child_field(parent, "left")
+        or _child_field(parent, "name")
+        or _child_field(parent, "declarator")
+    )
+    return left is not None and left.start_byte == node.start_byte and left.end_byte == node.end_byte
+
+
+def _lookup_taint(text: str, taint: dict[str, Taint]) -> Taint | None:
+    if not text:
+        return None
+    if text in taint:
+        return taint[text]
+    for key, current in taint.items():
+        if not key:
+            continue
+        if text.startswith(key + ".") or text.startswith(key + "[") or text.startswith(key + "->"):
+            return current
+    root = text.split(".")[0].split("[")[0].split("->")[0]
+    if root and root in taint:
+        return taint[root]
+    return None
 
 
 def extract(path: str | Path) -> ExtractResult:

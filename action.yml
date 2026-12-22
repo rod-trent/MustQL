@@ -18,6 +18,10 @@ inputs:
     description: Hide findings already stored in the baseline.
     required: false
     default: "false"
+  diff:
+    description: Only report findings in files changed against this git ref.
+    required: false
+    default: ""
   sarif-file:
     description: SARIF output path.
     required: false
@@ -40,6 +44,9 @@ runs:
         fi
         if [ "${{ inputs.baseline }}" = "true" ]; then
           args+=(--baseline)
+        fi
+        if [ -n "${{ inputs.diff }}" ]; then
+          args+=(--diff "${{ inputs.diff }}")
         fi
         set +e
         mustql "${args[@]}"
