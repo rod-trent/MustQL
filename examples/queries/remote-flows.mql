@@ -1,0 +1,5 @@
+Flows
+| where SourceKind == "remote"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, Path
+| sort by File asc

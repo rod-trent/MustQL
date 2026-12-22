@@ -1,0 +1,7 @@
+// @id mustql/command-sinks
+// @name Command execution sink
+// @severity warning
+// @description A command execution API was called.
+Sinks
+| where Kind == "command"
+| project File, Function, Callee, StartLine, Text

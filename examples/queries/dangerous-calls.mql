@@ -1,0 +1,4 @@
+Calls
+| where Callee in ("eval", "exec", "os.system")
+| project File, Function, Callee, StartLine
+| sort by File asc, StartLine asc

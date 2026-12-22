@@ -1,0 +1,9 @@
+// @id mustql/remote-to-eval
+// @name Remote input reaches eval
+// @severity error
+// @description Remote or external input flows to eval, exec, or Function.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "code"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

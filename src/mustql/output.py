@@ -1,0 +1,111 @@
+"""Render query results as table, JSON, CSV, or SARIF."""
+
+from __future__ import annotations
+
+import csv
+import io
+import json
+from typing import Any
+
+
+def render(rows: list[dict], fmt: str) -> str:
+    if fmt == "json":
+        return json.dumps(rows, indent=2, default=str)
+    if fmt == "csv":
+        return _csv(rows)
+    if fmt == "table":
+        return _table(rows)
+    raise ValueError(f"Unknown format '{fmt}'.")
+
+
+def _columns(rows: list[dict]) -> list[str]:
+    cols: list[str] = []
+    for row in rows:
+        for key in row:
+            if key not in cols:
+                cols.append(key)
+    return cols
+
+
+def _table(rows: list[dict]) -> str:
+    if not rows:
+        return "(0 rows)"
+    cols = _columns(rows)
+    widths = {col: len(col) for col in cols}
+    rendered = []
+    for row in rows:
+        item = {col: "" if row.get(col) is None else str(row.get(col)) for col in cols}
+        rendered.append(item)
+        for col in cols:
+            widths[col] = max(widths[col], len(item[col]))
+    header = "  ".join(col.ljust(widths[col]) for col in cols)
+    rule = "  ".join("-" * widths[col] for col in cols)
+    body = ["  ".join(item[col].ljust(widths[col]) for col in cols) for item in rendered]
+    return "\n".join([header, rule, *body, f"({len(rows)} rows)"])
+
+
+def _csv(rows: list[dict]) -> str:
+    if not rows:
+        return ""
+    cols = _columns(rows)
+    buf = io.StringIO()
+    writer = csv.DictWriter(buf, fieldnames=cols, extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({col: row.get(col, "") for col in cols})
+    return buf.getvalue()
+
+
+def to_sarif(findings: list[dict], tool_version: str) -> dict[str, Any]:
+    rules = {}
+    results = []
+    for finding in findings:
+        rule_id = str(finding.get("RuleId") or finding.get("id") or "mustql/finding")
+        rules[rule_id] = {
+            "id": rule_id,
+            "name": finding.get("RuleName") or rule_id,
+            "shortDescription": {"text": finding.get("Message") or rule_id},
+        }
+        results.append(
+            {
+                "ruleId": rule_id,
+                "level": _sarif_level(finding.get("Severity")),
+                "message": {"text": finding.get("Message") or rule_id},
+                "locations": [
+                    {
+                        "physicalLocation": {
+                            "artifactLocation": {"uri": finding.get("File") or ""},
+                            "region": {
+                                "startLine": int(finding.get("Line") or finding.get("SinkLine") or finding.get("StartLine") or 1)
+                            },
+                        }
+                    }
+                ],
+            }
+        )
+    return {
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "MustQL",
+                        "version": tool_version,
+                        "informationUri": "https://github.com/rod-trent/MustQL",
+                        "rules": list(rules.values()),
+                    }
+                },
+                "results": results,
+            }
+        ],
+    }
+
+
+def _sarif_level(severity: Any) -> str:
+    value = str(severity or "warning").lower()
+    if value in {"error", "warning", "note"}:
+        return value
+    if value in {"high", "critical"}:
+        return "error"
+    return "warning"

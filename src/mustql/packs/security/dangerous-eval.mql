@@ -1,0 +1,7 @@
+// @id mustql/dangerous-eval
+// @name Dangerous eval or exec call
+// @severity warning
+// @description A call to eval, exec, or Function was found.
+Sinks
+| where Kind == "code"
+| project File, Function, Callee, StartLine, Text

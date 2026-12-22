@@ -1,0 +1,43 @@
+# Architecture
+
+MustQL has four layers.
+
+1. **Extract.** tree-sitter parsers walk Python, JavaScript, and TypeScript and emit shared tables.
+2. **Store.** Tables are written to a local SQLite database.
+3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
+4. **Packs.** Saved queries produce findings and SARIF.
+
+```text
+source repo
+  -> extract tables
+  -> local SQLite database
+  -> MustQL query or pack
+  -> table / JSON / CSV / SARIF
+```
+
+## Why tables
+
+CodeQL stores a program as a database and queries it with QL. MustQL keeps that model and uses a pipeline language that reads like a hunt:
+
+```mustql
+Sources
+| where Kind == "remote"
+| join kind=inner (Sinks | where Kind == "code") on FunctionId
+```
+
+Language adapters map each syntax onto the same columns. A query written against `Calls` or `Flows` does not need a Python-specific or JavaScript-specific dialect.
+
+## Flow tracking
+
+Version 0.1 tracks taint inside one function:
+
+1. A modeled source marks a value.
+2. Assignments carry that mark forward.
+3. A modeled sanitizer marks the value as sanitized.
+4. A modeled sink with a tainted argument emits a `Flows` row.
+
+This is enough to hunt the sample app and many local bugs. It is not a whole-program dataflow engine.
+
+## AI
+
+The core does not call a model. A later optional layer can inspect schema, write a MustQL query, run it, and draft a review from the returned rows. Findings still have to come from the engine.

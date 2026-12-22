@@ -1,0 +1,9 @@
+// @id mustql/remote-to-command
+// @name Remote input reaches a command sink
+// @severity error
+// @description Remote or external input flows to a command execution sink.
+Flows
+| where SourceKind in ("remote", "local")
+| where SinkKind == "command"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, StartLine, SinkLine, Path

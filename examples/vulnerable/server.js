@@ -1,0 +1,16 @@
+const { exec } = require("child_process");
+
+function handle(req, res) {
+  const q = req.query.q;
+  eval(q);
+}
+
+function run(req, res) {
+  const cmd = req.body.cmd;
+  exec(cmd);
+}
+
+function ping(req, res) {
+  const host = req.query.host;
+  res.send(host);
+}

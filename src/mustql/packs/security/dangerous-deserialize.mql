@@ -1,0 +1,7 @@
+// @id mustql/dangerous-deserialize
+// @name Dangerous deserialize call
+// @severity warning
+// @description A call to pickle or unsafe YAML load was found.
+Calls
+| where Callee in ("pickle.loads", "pickle.load", "yaml.load", "yaml.unsafe_load")
+| project File, Function, Callee, StartLine, Text
