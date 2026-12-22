@@ -1,6 +1,6 @@
 # Schema
 
-Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift.
+Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, Swift, GitHub Actions, Docker, shell, and Terraform.
 
 | Table | What a row is |
 | --- | --- |
@@ -26,6 +26,10 @@ Every supported language is extracted into the same tables. Queries target these
 | `Branches` | A control-flow branch such as `if`, `switch`, or `try` |
 | `Guards` | A modeled auth, permission, or check site |
 | `Routes` | An HTTP route handler |
+| `Workflows` | A GitHub Actions job, `uses` step, or `run` step |
+| `Docker` | A Dockerfile instruction |
+| `Shell` | A shell script command |
+| `Iac` | A Terraform or similar infrastructure line |
 
 ## Files
 
@@ -134,6 +138,22 @@ Every supported language is extracted into the same tables. Queries target these
 ## Routes
 
 `Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Method`, `Path`, `StartLine`
+
+## Workflows
+
+`Id`, `FileId`, `File`, `Job`, `Step`, `Uses`, `Run`, `StartLine`
+
+## Docker
+
+`Id`, `FileId`, `File`, `Instruction`, `Value`, `StartLine`
+
+## Shell
+
+`Id`, `FileId`, `File`, `Command`, `Text`, `StartLine`
+
+## Iac
+
+`Id`, `FileId`, `File`, `Kind`, `Name`, `Value`, `StartLine`
 
 Inspect the live schema with:
 

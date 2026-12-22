@@ -22,9 +22,12 @@ cd MustQL
 python -m pip install -e .
 ```
 
+The package name is `mustql`. After the 0.11.0 release is published to PyPI, install with `python -m pip install mustql`.
+
 ## Quick start
 
 ```bash
+mustql init
 mustql extract examples/vulnerable
 mustql query "Calls | where Callee == \"eval\" | project File, Function, StartLine"
 mustql scan --pack security
@@ -45,9 +48,13 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.10 does
+## What version 0.11 does
 
 - Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift
+- Extracts GitHub Actions workflows, Dockerfiles, shell scripts, and Terraform into `Workflows`, `Docker`, `Shell`, and `Iac`
+- Hunts unpinned actions, curl-to-shell, privileged containers, root users, and public exposure
+- Writes SARIF `codeFlows` from finding paths
+- Scaffolds `mustql.yaml`, a local pack, and a GitHub workflow with `mustql init`
 - Reads lockfiles including Poetry, Pipfile, uv, Yarn, pnpm, and Cargo
 - Reuses unchanged files during extract and reparses only what changed
 - Supports parameterized query functions such as `fn RemoteTo(kind)`

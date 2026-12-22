@@ -67,6 +67,8 @@ union Calls, Sinks
 Calls | union (Sinks | where Kind == "code")
 ```
 
+`union` keeps every column from the input tables. A missing column on one side is empty, so a later `project` can name columns from either table.
+
 ## Operators
 
 ### where

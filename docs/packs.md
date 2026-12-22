@@ -36,6 +36,11 @@ Flows
 | `mustql/insecure-tls` | TLS verification disabled |
 | `mustql/unguarded-code-sink` | Code sink in a function with no modeled guard |
 | `mustql/missing-authz` | HTTP route handler reaches a sink with no modeled guard |
+| `mustql/unpinned-action` | GitHub Action used without a commit SHA or version tag |
+| `mustql/curl-pipe-shell` | Download piped into a shell in a workflow, script, or Dockerfile |
+| `mustql/privileged-container` | Container started or built with privileged mode |
+| `mustql/docker-root-user` | Dockerfile sets `USER root` |
+| `mustql/public-exposure` | Public ACL, open CIDR, or public container port |
 
 ```bash
 mustql packs

@@ -2,10 +2,10 @@
 
 MustQL has these layers.
 
-1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift and emit shared tables, including `Accesses`, `Branches`, `Guards`, and `Routes`. Unchanged files are reused from the extract cache. Manifests and lockfiles become `Dependencies`. Repo models, import aliases, argument rows, call edges, and program flows are resolved after the walk.
+1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift and emit shared tables, including `Accesses`, `Branches`, `Guards`, and `Routes`. GitHub Actions, Dockerfiles, shell scripts, and Terraform are parsed into `Workflows`, `Docker`, `Shell`, and `Iac`. Unchanged files are reused from the extract cache. Manifests and lockfiles become `Dependencies`. Repo models, import aliases, argument rows, call edges, and program flows are resolved after the walk.
 2. **Store.** Tables are written to a local SQLite database.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
-4. **Packs.** Built-in and repo packs produce findings and SARIF. Baselines and suppressions can hide known findings.
+4. **Packs.** Built-in and repo packs produce findings and SARIF, including `codeFlows` when a finding has a path. Baselines and suppressions can hide known findings.
 5. **Threat intelligence.** Dependencies and imports are matched to OSV CVEs and local intel, then stored as `Threats` with reachability.
 6. **SIEM export.** Findings are normalized and sent as JSON, CEF, LEEF, OCSF, ECS, syslog, HEC, or a webhook.
 7. **Review.** `mustql review` summarizes engine findings. Optional AI can draft a query; the engine still produces the rows.

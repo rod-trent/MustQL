@@ -1,0 +1,7 @@
+// @id mustql/docker-root-user
+// @name Container runs as root
+// @severity warning
+// @description A Dockerfile sets USER root or never drops root.
+Docker
+| where Instruction == "USER" and (Value == "root" or Value startswith "root:" or Value == "0")
+| project File, Instruction, Value, StartLine

@@ -8,7 +8,15 @@ MustQL has three steps: extract, query, scan.
 python -m pip install -e .
 ```
 
-Python 3.11 or later is required.
+Python 3.11 or later is required. The package name is `mustql`. After that release is published to PyPI, install with `python -m pip install mustql`.
+
+Scaffold a repository with:
+
+```bash
+mustql init
+```
+
+That writes `mustql.yaml`, a local pack under `.mustql/packs/local/`, and `.github/workflows/mustql.yml` when those files are missing.
 
 ## 2. Extract
 
@@ -18,7 +26,7 @@ mustql extract path/to/repo
 
 This writes `path/to/repo/.mustql/mustql.db`. Extraction uses tree-sitter, so the target project does not need to compile.
 
-Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.go`, `.java`, `.cs`, `.rb`, `.php`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.rs`, `.kt`, `.kts`, `.swift`.
+Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.go`, `.java`, `.cs`, `.rb`, `.php`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.rs`, `.kt`, `.kts`, `.swift`, `.sh`, `.bash`, `.tf`. Extract also reads `Dockerfile`, `Dockerfile.*`, and `.github/workflows/*.yml`.
 
 ## 3. Query
 
@@ -58,7 +66,13 @@ mustql extract examples/vulnerable
 mustql query 'Flows | where SourceKind == "remote" | project File, Function, Path'
 ```
 
-You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`. You should also see helper, return, multi-hop, alias, argument-aware, field, index, and cross-file flows, plus C#, Ruby, PHP, C, and C++ call sites, and a hardcoded sample key.
+You should see flows from request data to `eval`, `os.system`, `cursor.execute`, and JavaScript `eval` / `exec`. You should also see helper, return, multi-hop, alias, argument-aware, field, index, and cross-file flows, plus C#, Ruby, PHP, C, and C++ call sites, a hardcoded sample key, and IaC rows from the sample workflow, Dockerfile, shell script, and Terraform.
+
+```bash
+mustql query 'Workflows | where Uses contains "checkout@main"'
+mustql query 'Docker | where Instruction == "USER"'
+mustql query 'Iac | where Value contains "public-read"'
+```
 
 Walk the sample call graph:
 

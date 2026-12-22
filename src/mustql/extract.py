@@ -24,6 +24,7 @@ import tree_sitter_swift
 import tree_sitter_typescript
 
 from mustql.deps import collect_dependencies
+from mustql.iac import config_language, extract_config
 from mustql.match import mentions
 from mustql.models import (
     LANGUAGE_BY_SUFFIX,
@@ -74,7 +75,7 @@ CACHE_TABLES = [
     for name in TABLES
     if name not in {"CallEdges", "Dependencies", "Threats"}
 ]
-CACHE_VERSION = 10
+CACHE_VERSION = 11
 
 FUNCTION_TYPES = {
     "python": {"function_definition"},
@@ -374,7 +375,7 @@ class Extractor:
         emit_program_flows(self.result)
 
     def _extract_file(self, path: Path, root: Path) -> None:
-        language = LANGUAGE_BY_SUFFIX.get(path.suffix.lower())
+        language = LANGUAGE_BY_SUFFIX.get(path.suffix.lower()) or config_language(path)
         if not language:
             return
         try:
@@ -403,6 +404,10 @@ class Extractor:
                 "Hash": digest,
             },
         )
+        if language in {"workflow", "docker", "shell", "terraform"}:
+            extract_config(self.result, path, root, file_id, language, source)
+            self.result.files_extracted += 1
+            return
         parser_key = _parser_key(language, path.suffix.lower())
         tree = PARSERS[parser_key].parse(source)
         walker = FileWalker(

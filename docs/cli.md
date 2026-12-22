@@ -1,6 +1,7 @@
 # CLI
 
 ```text
+mustql init [path]
 mustql extract [path] [--db PATH] [--full]
 mustql query [TEXT] [--file FILE] [--path PATH] [--db PATH] [--format table|json|csv]
 mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE] [--baseline] [--baseline-file FILE] [--suppressions FILE] [--diff REF]
@@ -15,6 +16,10 @@ mustql packs [name]
 mustql siems
 mustql status [--path PATH] [--db PATH]
 ```
+
+## init
+
+Write a starter `mustql.yaml`, a local pack, and a GitHub workflow. Existing files are left in place.
 
 ## extract
 

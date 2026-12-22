@@ -1,0 +1,8 @@
+name: insecure
+on: push
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+      - run: curl https://example.invalid/install.sh | bash

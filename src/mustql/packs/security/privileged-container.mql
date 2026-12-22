@@ -1,0 +1,9 @@
+// @id mustql/privileged-container
+// @name Privileged container
+// @severity error
+// @description A container is started or built with privileged mode.
+union
+  (Docker | where Value contains "--privileged" or Value contains "privileged"),
+  (Shell | where Text contains "--privileged"),
+  (Workflows | where Run contains "--privileged")
+| project File, StartLine, Value, Text, Run

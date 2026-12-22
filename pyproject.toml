@@ -4,10 +4,10 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mustql"
-version = "0.10.0"
+version = "0.11.0"
 description = "Query code as data with a readable pipeline language."
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 requires-python = ">=3.11"
 authors = [{ name = "Rod Trent" }]
 keywords = ["security", "static-analysis", "query-language", "sast", "mustql"]
@@ -16,7 +16,6 @@ classifiers = [
   "Environment :: Console",
   "Intended Audience :: Developers",
   "Intended Audience :: Information Technology",
-  "License :: OSI Approved :: MIT License",
   "Programming Language :: Python :: 3",
   "Topic :: Security",
   "Topic :: Software Development :: Quality Assurance",
@@ -47,6 +46,8 @@ mustql = "mustql.cli:main"
 [project.urls]
 Homepage = "https://github.com/rod-trent/MustQL"
 Documentation = "https://github.com/rod-trent/MustQL/tree/main/docs"
+Repository = "https://github.com/rod-trent/MustQL"
+Issues = "https://github.com/rod-trent/MustQL/issues"
 
 [tool.setuptools.packages.find]
 where = ["src"]

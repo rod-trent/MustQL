@@ -1,0 +1,8 @@
+// @id mustql/unpinned-action
+// @name Unpinned GitHub Action
+// @severity warning
+// @description A workflow uses an action without a commit SHA or version tag.
+Workflows
+| where Uses != ""
+| where not (Uses contains "@") or Uses endswith "@main" or Uses endswith "@master" or Uses endswith "@latest"
+| project File, Job, Uses, StartLine

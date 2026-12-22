@@ -73,33 +73,35 @@ def to_sarif(findings: list[dict], tool_version: str) -> dict[str, Any]:
         }
         line = int(finding.get("Line") or finding.get("SinkLine") or finding.get("StartLine") or 1)
         fingerprint = _fingerprint(finding, rule_id)
-        results.append(
-            {
-                "ruleId": rule_id,
-                "level": _sarif_level(finding.get("Severity")),
-                "message": {"text": finding.get("Message") or rule_id},
-                "partialFingerprints": {
-                    "mustqlFindingV1": fingerprint,
-                    "primaryLocationLineHash": hashlib.sha256(
-                        f"{rule_id}|{finding.get('File') or ''}|{line}".encode("utf-8")
-                    ).hexdigest(),
-                },
-                "properties": {
-                    "cwe": finding.get("Cwe") or "",
-                    "cve": finding.get("Cve") or "",
-                },
-                "locations": [
-                    {
-                        "physicalLocation": {
-                            "artifactLocation": {"uri": finding.get("File") or ""},
-                            "region": {
-                                "startLine": line
-                            },
-                        }
+        result = {
+            "ruleId": rule_id,
+            "level": _sarif_level(finding.get("Severity")),
+            "message": {"text": finding.get("Message") or rule_id},
+            "partialFingerprints": {
+                "mustqlFindingV1": fingerprint,
+                "primaryLocationLineHash": hashlib.sha256(
+                    f"{rule_id}|{finding.get('File') or ''}|{line}".encode("utf-8")
+                ).hexdigest(),
+            },
+            "properties": {
+                "cwe": finding.get("Cwe") or "",
+                "cve": finding.get("Cve") or "",
+            },
+            "locations": [
+                {
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": finding.get("File") or ""},
+                        "region": {
+                            "startLine": line
+                        },
                     }
-                ],
-            }
-        )
+                }
+            ],
+        }
+        code_flow = _code_flow(finding, line)
+        if code_flow:
+            result["codeFlows"] = [code_flow]
+        results.append(result)
     return {
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
         "version": "2.1.0",
@@ -117,6 +119,30 @@ def to_sarif(findings: list[dict], tool_version: str) -> dict[str, Any]:
             }
         ],
     }
+
+
+def _code_flow(finding: dict[str, Any], sink_line: int) -> dict[str, Any] | None:
+    path = str(finding.get("Path") or "")
+    steps = [part.strip() for part in path.split("->") if part.strip()]
+    if len(steps) < 2:
+        return None
+    file_uri = str(finding.get("File") or "")
+    start_line = int(finding.get("StartLine") or finding.get("Line") or sink_line or 1)
+    locations = []
+    for index, step in enumerate(steps):
+        line = start_line if index == 0 else sink_line if index == len(steps) - 1 else start_line
+        locations.append(
+            {
+                "location": {
+                    "message": {"text": step},
+                    "physicalLocation": {
+                        "artifactLocation": {"uri": file_uri},
+                        "region": {"startLine": line},
+                    },
+                }
+            }
+        )
+    return {"threadFlows": [{"locations": locations}]}
 
 
 def _fingerprint(finding: dict[str, Any], rule_id: str) -> str:

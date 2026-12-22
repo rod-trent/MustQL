@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from mustql.qflow import query_flows
+from mustql.schema import TABLES as SCHEMA_TABLES
 
 
 class MustQLError(Exception):
@@ -859,12 +860,68 @@ def _flow_rows(item: Any, tables: dict[str, list[dict]]) -> list[dict]:
 
 def _union_rows(inputs: list[Any], tables: dict[str, list[dict]]) -> list[dict]:
     rows: list[dict] = []
+    columns: list[str] = []
     for item in inputs:
         if item[0] == "table":
-            rows.extend(_source_rows(item, tables))
+            part = _source_rows(item, tables)
         else:
-            rows.extend(execute(item[1], tables))
-    return rows
+            part = execute(item[1], tables)
+        rows.extend(part)
+        for col in _union_input_columns(item, part, tables):
+            if col not in columns:
+                columns.append(col)
+    return _align_union(rows, columns)
+
+
+def _union_input_columns(item: Any, rows: list[dict], tables: dict[str, list[dict]]) -> list[str]:
+    columns: list[str] = []
+    if item[0] == "table":
+        columns.extend(_table_columns(item[1], tables))
+    elif item[0] == "query":
+        columns.extend(_query_columns(item[1], tables))
+    for row in rows:
+        for key in row:
+            if key not in columns:
+                columns.append(key)
+    return columns
+
+
+def _table_columns(name: str, tables: dict[str, list[dict]]) -> list[str]:
+    rows = tables.get(name) or []
+    if rows:
+        return list(rows[0])
+    return list(SCHEMA_TABLES.get(name, []))
+
+
+def _query_columns(query: Query, tables: dict[str, list[dict]]) -> list[str]:
+    source = query.source
+    columns: list[str] = []
+    if source and source[0] == "table":
+        columns = _table_columns(source[1], tables)
+    for operator in query.operators:
+        kind = operator[0]
+        if kind == "project":
+            columns = [name for name, _expr in operator[1]]
+        elif kind == "extend":
+            for name, _expr in operator[1]:
+                if name not in columns:
+                    columns.append(name)
+        elif kind == "project-away":
+            drop = set(operator[1])
+            columns = [col for col in columns if col not in drop]
+        elif kind == "project-rename":
+            mapping = {expr[1]: name for name, expr in operator[1] if expr[0] == "col"}
+            columns = [mapping.get(col, col) for col in columns]
+    return columns
+
+
+def _align_union(rows: list[dict], columns: list[str] | None = None) -> list[dict]:
+    names = list(columns or [])
+    for row in rows:
+        for key in row:
+            if key not in names:
+                names.append(key)
+    return [{col: row.get(col) for col in names} for row in rows]
 
 
 def apply_operator(operator: Any, rows: list[dict], tables: dict[str, list[dict]]) -> list[dict]:
@@ -925,7 +982,8 @@ def apply_operator(operator: Any, rows: list[dict], tables: dict[str, list[dict]
     if kind == "join":
         return _join(rows, operator, tables)
     if kind == "union-op":
-        return rows + _union_rows(operator[1], tables)
+        combined = rows + _union_rows(operator[1], tables)
+        return _align_union(combined)
     if kind == "search-op":
         needle = _as_text(eval_expr(operator[1], {})).lower()
         return [

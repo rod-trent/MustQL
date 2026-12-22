@@ -1,11 +1,12 @@
 # Limits
 
-MustQL 0.10 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
+MustQL 0.11 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
 
 ## Extraction
 
 - No build step. Incomplete or invalid files are parsed best-effort.
 - Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift are extracted.
+- GitHub Actions workflows, Dockerfiles, shell scripts, and Terraform are extracted with line-based parsing. That pass records the text it sees. It does not evaluate YAML expressions, Docker build stages, shell expansion, or Terraform modules.
 - Extract hashes each file and reuses unchanged rows, then rebuilds aliases, call edges, and flows.
 - tree-sitter sees syntax. Import aliases are resolved by name. Types and dynamic calls are still best-effort.
 - Call edges prefer an imported file, then the same file, then a same-language name match.
@@ -23,6 +24,7 @@ MustQL 0.10 is a working code-query engine. It is broader than the first hunter,
 ## Language
 
 - The query language is a KQL-inspired pipeline language with `let`, `fn`, parameterized functions, `union`, `search`, `graph`, `flow`, and several join kinds.
+- `union` fills missing columns with empty values so mixed tables can be projected together.
 - `graph` walks `CallEdges`. It is a bounded reachability walk.
 - `Branches` and `Guards` record control flow and modeled auth checks. Guard matching is name-based.
 

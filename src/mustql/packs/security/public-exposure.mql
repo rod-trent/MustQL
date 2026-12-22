@@ -1,0 +1,8 @@
+// @id mustql/public-exposure
+// @name Public storage or network exposure
+// @severity error
+// @description Infrastructure or a container exposes a public ACL, open CIDR, or public port.
+union
+  (Iac | where Value contains "public-read" or Value contains "0.0.0.0/0" or Value contains "publicly_accessible"),
+  (Docker | where Instruction == "EXPOSE" and (Value contains "22" or Value contains "3389" or Value contains "0.0.0.0"))
+| project File, StartLine, Value

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from mustql import __version__
 from mustql.engine import database_status, extract_to_db, query_db, scan_db, write_scan_baseline
+from mustql.init import init_repo
 from mustql.intel import update_intel
 from mustql.lang import MustQLError
 from mustql.output import render, to_sarif
@@ -28,6 +29,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--version", action="version", version=f"MustQL {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    init_p = sub.add_parser("init", help="Write a starter mustql.yaml, repo pack, and GitHub workflow.")
+    init_p.add_argument("path", nargs="?", default=".", help="Repository root to initialize.")
 
     extract_p = sub.add_parser("extract", help="Extract a repository into a local MustQL database.")
     extract_p.add_argument("path", nargs="?", default=".", help="File or directory to extract.")
@@ -167,6 +171,16 @@ def _load_events(path: Path) -> list[dict]:
 
 
 def _dispatch(args: argparse.Namespace) -> int:
+    if args.command == "init":
+        written = init_repo(Path(args.path))
+        if written:
+            print("Wrote:")
+            for path in written:
+                print(f"  {path}")
+        else:
+            print("MustQL files already exist.")
+        return 0
+
     if args.command == "extract":
         root = Path(args.path)
         db_path = Path(args.db) if args.db else default_db_path(root if root.is_dir() else root.parent)

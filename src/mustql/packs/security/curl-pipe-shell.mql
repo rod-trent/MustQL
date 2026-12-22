@@ -1,0 +1,9 @@
+// @id mustql/curl-pipe-shell
+// @name Download piped to a shell
+// @severity error
+// @description A workflow or shell script pipes a download into a shell.
+union
+  (Workflows | where Run contains "curl" and (Run contains "| bash" or Run contains "| sh")),
+  (Shell | where Text contains "curl" and (Text contains "| bash" or Text contains "| sh")),
+  (Docker | where Instruction == "RUN" and Value contains "curl" and (Value contains "| bash" or Value contains "| sh"))
+| project File, StartLine, Run, Text, Value
