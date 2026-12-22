@@ -12,6 +12,7 @@ from builtins import eval as run_code
 from helpers import sink_eval
 
 
+@app.route("/search")
 def search():
     q = request.args.get("q")
     return eval(q)

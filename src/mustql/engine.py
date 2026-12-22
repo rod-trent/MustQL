@@ -22,15 +22,17 @@ from mustql.schema import TABLES
 from mustql.store import default_db_path, read_meta, table_counts, table_rows, write_database
 
 
-def extract_to_db(root: Path, db_path: Path | None = None) -> tuple[Path, dict]:
+def extract_to_db(root: Path, db_path: Path | None = None, full: bool = False) -> tuple[Path, dict]:
     root = root.resolve()
     db_path = db_path or default_db_path(root if root.is_dir() else root.parent)
-    result = extract(root)
+    cache_path = db_path.parent / "extract-cache.json"
+    result = extract(root, cache_path=cache_path, full=full)
     write_database(result, db_path, root if root.is_dir() else root.parent)
     summary = {
         "database": str(db_path),
         "files_seen": result.files_seen,
         "files_extracted": result.files_extracted,
+        "cache_hits": result.cache_hits,
         "errors": result.errors,
         "counts": {name: len(result.tables[name]) for name in TABLES},
     }

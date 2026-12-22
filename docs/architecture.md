@@ -2,7 +2,7 @@
 
 MustQL has these layers.
 
-1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ and emit shared tables, including `Accesses`, `Branches`, and `Guards`. Manifests become `Dependencies`. Repo models, import aliases, argument rows, call edges, and program flows are resolved after the walk.
+1. **Extract.** tree-sitter parsers walk Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift and emit shared tables, including `Accesses`, `Branches`, `Guards`, and `Routes`. Unchanged files are reused from the extract cache. Manifests and lockfiles become `Dependencies`. Repo models, import aliases, argument rows, call edges, and program flows are resolved after the walk.
 2. **Store.** Tables are written to a local SQLite database.
 3. **Query.** The MustQL pipeline language filters, joins, and summarizes those tables.
 4. **Packs.** Built-in and repo packs produce findings and SARIF. Baselines and suppressions can hide known findings.

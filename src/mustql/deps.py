@@ -47,6 +47,13 @@ MANIFEST_NAMES = {
     "Gemfile.lock",
     "composer.json",
     "composer.lock",
+    "poetry.lock",
+    "Pipfile.lock",
+    "uv.lock",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "Cargo.lock",
+    "Cargo.toml",
 }
 
 
@@ -120,6 +127,20 @@ def _parse_manifest(path: Path) -> list[dict]:
         return _parse_composer_json(text)
     if name == "composer.lock":
         return _parse_composer_lock(text)
+    if name == "poetry.lock":
+        return _parse_toml_packages(text, "PyPI")
+    if name == "uv.lock":
+        return _parse_toml_packages(text, "PyPI")
+    if name == "Pipfile.lock":
+        return _parse_pipfile_lock(text)
+    if name == "yarn.lock":
+        return _parse_yarn_lock(text)
+    if name == "pnpm-lock.yaml":
+        return _parse_pnpm_lock(text)
+    if name == "Cargo.lock":
+        return _parse_toml_packages(text, "crates.io", direct=False)
+    if name == "Cargo.toml":
+        return _parse_cargo_toml(text)
     return []
 
 
@@ -429,4 +450,85 @@ def _parse_composer_lock(text: str) -> list[dict]:
             version = str(item.get("version") or "")
             if name:
                 rows.append(_dep("Packagist", name, version, direct))
+    return rows
+
+
+def _parse_toml_packages(text: str, ecosystem: str, direct: bool = True) -> list[dict]:
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return []
+    rows = []
+    for item in data.get("package") or []:
+        name = str(item.get("name") or "")
+        version = str(item.get("version") or "")
+        if name:
+            rows.append(_dep(ecosystem, name, version, direct))
+    return rows
+
+
+def _parse_pipfile_lock(text: str) -> list[dict]:
+    try:
+        data = json.loads(text)
+    except json.JSONDecodeError:
+        return []
+    rows = []
+    for section in ("default", "develop"):
+        for name, meta in (data.get(section) or {}).items():
+            version = ""
+            if isinstance(meta, dict):
+                version = str(meta.get("version") or "")
+            rows.append(_dep("PyPI", name, version, True))
+    return rows
+
+
+def _parse_yarn_lock(text: str) -> list[dict]:
+    rows = []
+    current = ""
+    for raw in text.splitlines():
+        if raw and not raw.startswith(" ") and raw.endswith(":"):
+            header = raw[:-1].split(",")[0].strip().strip("\"'")
+            current = header.split("@")[0] if not header.startswith("@") else "@" + header[1:].split("@")[0]
+            if header.startswith("@"):
+                parts = header.split("@")
+                current = "@" + parts[1]
+            else:
+                current = header.split("@")[0]
+            continue
+        if current and raw.strip().startswith("version"):
+            version = raw.split("version", 1)[1].strip().strip("\"'")
+            rows.append(_dep("npm", current, version, True))
+            current = ""
+    return rows
+
+
+def _parse_pnpm_lock(text: str) -> list[dict]:
+    rows = []
+    for raw in text.splitlines():
+        line = raw.strip().rstrip(":")
+        if not line.startswith("/") and "@" not in line:
+            continue
+        token = line[1:] if line.startswith("/") else line
+        if token.startswith("@"):
+            name, _, version = token[1:].partition("@")
+            name = "@" + name
+        else:
+            name, _, version = token.partition("@")
+        version = version.split("(")[0]
+        if name and version and version[0].isdigit():
+            rows.append(_dep("npm", name, version, True))
+    return rows
+
+
+def _parse_cargo_toml(text: str) -> list[dict]:
+    try:
+        data = tomllib.loads(text)
+    except tomllib.TOMLDecodeError:
+        return []
+    rows = []
+    for section in ("dependencies", "dev-dependencies"):
+        for name, version in (data.get(section) or {}).items():
+            if isinstance(version, dict):
+                version = version.get("version") or ""
+            rows.append(_dep("crates.io", str(name), str(version), True))
     return rows

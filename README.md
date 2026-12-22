@@ -45,16 +45,15 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.9 does
+## What version 0.10 does
 
-- Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ into shared tables
-- Tracks field-sensitive and index-sensitive taint through `Accesses` such as `obj.cmd` and `args[0]`
-- Records `Branches` and `Guards` so queries can hunt sinks that have no auth check
-- Supports a `flow` operator for query-time source-to-sink matching
-- Ships flow packs for path, HTML, SSRF, SSTI, XXE, redirect, crypto, and TLS
-- Supports `mustql scan --diff` and stable SARIF fingerprints for pull requests
-- Reads manifests, repo models, repo packs, baselines, suppressions, and CVE reachability
-- Emits SARIF and SIEM formats, including CrowdStrike Falcon Next-Gen SIEM
+- Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift
+- Reads lockfiles including Poetry, Pipfile, uv, Yarn, pnpm, and Cargo
+- Reuses unchanged files during extract and reparses only what changed
+- Supports parameterized query functions such as `fn RemoteTo(kind)`
+- Records HTTP `Routes` and hunts handlers that reach a sink with no modeled guard
+- Tracks field-sensitive flows, query-time `flow`, branches, guards, and CVE reachability
+- Supports CI SARIF, baselines, suppressions, repo packs, and SIEM export
 
 ## Docs
 

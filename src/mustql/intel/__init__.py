@@ -23,6 +23,10 @@ RULE_CWES: dict[str, list[str]] = {
     "mustql/command-sinks": ["CWE-78"],
     "mustql/remote-to-sql": ["CWE-89"],
     "mustql/dangerous-deserialize": ["CWE-502"],
+    "mustql/missing-authz": ["CWE-862"],
+    "mustql/remote-to-path": ["CWE-22"],
+    "mustql/remote-to-html": ["CWE-79"],
+    "mustql/remote-to-ssrf": ["CWE-918"],
 }
 
 

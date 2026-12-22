@@ -1,10 +1,10 @@
 # Schema
 
-Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++.
+Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift.
 
 | Table | What a row is |
 | --- | --- |
-| `Files` | One source file |
+| `Files` | One source file, including a content hash |
 | `Functions` | One function or method |
 | `Classes` | One class or type declaration |
 | `Parameters` | One function parameter |
@@ -25,10 +25,11 @@ Every supported language is extracted into the same tables. Queries target these
 | `Accesses` | An attribute or index read or write |
 | `Branches` | A control-flow branch such as `if`, `switch`, or `try` |
 | `Guards` | A modeled auth, permission, or check site |
+| `Routes` | An HTTP route handler |
 
 ## Files
 
-`Id`, `Path`, `Language`, `Lines`, `Bytes`
+`Id`, `Path`, `Language`, `Lines`, `Bytes`, `Hash`
 
 ## Functions
 
@@ -129,6 +130,10 @@ Every supported language is extracted into the same tables. Queries target these
 `Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Kind`, `Name`, `Condition`, `StartLine`
 
 `Kind` is `auth` or `check`.
+
+## Routes
+
+`Id`, `FileId`, `File`, `Language`, `FunctionId`, `Function`, `Method`, `Path`, `StartLine`
 
 Inspect the live schema with:
 

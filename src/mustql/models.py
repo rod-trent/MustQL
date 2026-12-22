@@ -53,6 +53,12 @@ SOURCE_NAMES: dict[str, str] = {
     "Request.Form": "remote",
     "argv": "local",
     "gets": "local",
+    "env::args": "local",
+    "std::env::args": "local",
+    "std::env::var": "env",
+    "call.parameters": "remote",
+    "call.receive": "remote",
+    "request.query_params": "remote",
 }
 
 # Call names that are sensitive operations.
@@ -127,6 +133,10 @@ SINK_NAMES: dict[str, str] = {
     "DES.new": "crypto",
     "ssl._create_unverified_context": "tls",
     "_create_unverified_context": "tls",
+    "Command::new": "command",
+    "std::process::Command::new": "command",
+    "Runtime.getRuntime().exec": "command",
+    "Process.run": "command",
 }
 
 SANITIZER_NAMES: set[str] = {
@@ -193,6 +203,10 @@ LANGUAGE_BY_SUFFIX: dict[str, str] = {
     ".cpp": "cpp",
     ".cxx": "cpp",
     ".hpp": "cpp",
+    ".rs": "rust",
+    ".kt": "kotlin",
+    ".kts": "kotlin",
+    ".swift": "swift",
 }
 
 
@@ -315,6 +329,12 @@ def classify_sink(name: str, language: str | None = None) -> str | None:
         return "code"
     if language in {"c", "cpp", "php", "ruby"} and short in {"system", "exec", "passthru", "shell_exec"}:
         return "command"
+    if language == "rust" and ("Command::new" in name or short in {"arg", "args"} and "Command" in name):
+        return "command"
+    if language == "kotlin" and short in {"exec", "system"}:
+        return "command"
+    if language == "swift" and short in {"system", "eval"}:
+        return "command" if short == "system" else "code"
     if name in SINK_NAMES:
         return SINK_NAMES[name]
     if short in SINK_NAMES:

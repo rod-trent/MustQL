@@ -44,6 +44,16 @@ RemoteEval
 
 `fn Name() { ... }` or `fn Name() = ...` defines a reusable query. Call it as `Name` or `Name()`.
 
+```mustql
+fn RemoteTo(kind) {
+  Flows | where SinkKind == kind
+}
+RemoteTo("sql")
+| project File, Function, Path
+```
+
+A function can take scalar parameters. The parameter name is available as a value inside the function body.
+
 ## search and union
 
 ```mustql

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -13,9 +15,12 @@ import tree_sitter_cpp
 import tree_sitter_go
 import tree_sitter_java
 import tree_sitter_javascript
+import tree_sitter_kotlin
 import tree_sitter_php
 import tree_sitter_python
 import tree_sitter_ruby
+import tree_sitter_rust
+import tree_sitter_swift
 import tree_sitter_typescript
 
 from mustql.deps import collect_dependencies
@@ -43,6 +48,9 @@ RUBY_LANGUAGE = Language(tree_sitter_ruby.language())
 PHP_LANGUAGE = Language(tree_sitter_php.language_php())
 C_LANGUAGE = Language(tree_sitter_c.language())
 CPP_LANGUAGE = Language(tree_sitter_cpp.language())
+RUST_LANGUAGE = Language(tree_sitter_rust.language())
+KOTLIN_LANGUAGE = Language(tree_sitter_kotlin.language())
+SWIFT_LANGUAGE = Language(tree_sitter_swift.language())
 
 PARSERS = {
     "python": Parser(PY_LANGUAGE),
@@ -56,7 +64,17 @@ PARSERS = {
     "php": Parser(PHP_LANGUAGE),
     "c": Parser(C_LANGUAGE),
     "cpp": Parser(CPP_LANGUAGE),
+    "rust": Parser(RUST_LANGUAGE),
+    "kotlin": Parser(KOTLIN_LANGUAGE),
+    "swift": Parser(SWIFT_LANGUAGE),
 }
+
+CACHE_TABLES = [
+    name
+    for name in TABLES
+    if name not in {"CallEdges", "Dependencies", "Threats"}
+]
+CACHE_VERSION = 10
 
 FUNCTION_TYPES = {
     "python": {"function_definition"},
@@ -88,6 +106,9 @@ FUNCTION_TYPES = {
     "php": {"function_definition", "method_declaration"},
     "c": {"function_definition"},
     "cpp": {"function_definition"},
+    "rust": {"function_item"},
+    "kotlin": {"function_declaration"},
+    "swift": {"function_declaration"},
 }
 
 CALL_TYPES = {
@@ -102,6 +123,9 @@ CALL_TYPES = {
     "php": {"function_call_expression", "member_call_expression", "scoped_call_expression"},
     "c": {"call_expression"},
     "cpp": {"call_expression"},
+    "rust": {"call_expression"},
+    "kotlin": {"call_expression"},
+    "swift": {"call_expression"},
 }
 
 ASSIGN_TYPES = {
@@ -116,6 +140,9 @@ ASSIGN_TYPES = {
     "php": {"assignment_expression"},
     "c": {"init_declarator", "assignment_expression"},
     "cpp": {"init_declarator", "assignment_expression"},
+    "rust": {"let_declaration", "assignment_expression"},
+    "kotlin": {"property_declaration", "assignment"},
+    "swift": {"property_declaration", "assignment"},
 }
 
 CLASS_TYPES = {
@@ -130,6 +157,9 @@ CLASS_TYPES = {
     "php": {"class_declaration", "interface_declaration"},
     "c": {"struct_specifier"},
     "cpp": {"class_specifier", "struct_specifier"},
+    "rust": {"struct_item", "enum_item", "trait_item"},
+    "kotlin": {"class_declaration", "object_declaration"},
+    "swift": {"class_declaration", "protocol_declaration"},
 }
 
 LITERAL_TYPES = {
@@ -144,6 +174,9 @@ LITERAL_TYPES = {
     "php": {"string", "encapsed_string", "integer", "float"},
     "c": {"string_literal", "number_literal"},
     "cpp": {"string_literal", "number_literal"},
+    "rust": {"string_literal", "integer_literal", "float_literal"},
+    "kotlin": {"string_literal", "integer_literal", "real_literal"},
+    "swift": {"line_string_literal", "integer_literal", "real_literal"},
 }
 
 ACCESS_TYPES = {
@@ -162,6 +195,7 @@ ACCESS_TYPES = {
 }
 
 BRANCH_TYPES = {
+    "if_expression",
     "if_statement",
     "elif_clause",
     "else_clause",
@@ -185,6 +219,7 @@ BRANCH_TYPES = {
 }
 
 BRANCH_KIND = {
+    "if_expression": "if",
     "if_statement": "if",
     "elif_clause": "elif",
     "else_clause": "else",
@@ -209,6 +244,9 @@ BRANCH_KIND = {
 
 COMMENT_TYPES = {
     "python": {"comment"},
+    "rust": {"line_comment", "block_comment"},
+    "kotlin": {"line_comment", "block_comment"},
+    "swift": {"comment"},
     "javascript": {"comment"},
     "typescript": {"comment"},
     "tsx": {"comment"},
@@ -223,6 +261,9 @@ COMMENT_TYPES = {
 
 RETURN_TYPES = {
     "python": {"return_statement"},
+    "rust": {"return_expression"},
+    "kotlin": {"return_expression"},
+    "swift": {"control_transfer_statement"},
     "javascript": {"return_statement"},
     "typescript": {"return_statement"},
     "tsx": {"return_statement"},
@@ -267,6 +308,7 @@ class ExtractResult:
     )
     files_seen: int = 0
     files_extracted: int = 0
+    cache_hits: int = 0
     errors: list[str] = field(default_factory=list)
 
     def add(self, table: str, row: dict) -> None:
@@ -279,9 +321,16 @@ class Extractor:
     def __init__(self) -> None:
         self.result = ExtractResult()
         self._next_file_id = 1
+        self.cache_path: Path | None = None
+        self.full = False
+        self.cache_hits = 0
+        self._cache: dict[str, dict] = {}
 
-    def extract_path(self, root: Path) -> ExtractResult:
+    def extract_path(self, root: Path, cache_path: Path | None = None, full: bool = False) -> ExtractResult:
         root = root.resolve()
+        self.cache_path = cache_path
+        self.full = full
+        self._cache = {} if full else _load_extract_cache(cache_path)
         load_repo_models(root if root.is_dir() else root.parent)
         try:
             return self._extract_loaded(root)
@@ -292,6 +341,8 @@ class Extractor:
         if root.is_file():
             self._extract_file(root, root.parent)
             self._collect_dependencies(root)
+            if self.cache_path is not None:
+                _write_extract_cache(self.cache_path, self.result)
             self._finish()
             return self.result
         for dirpath, dirnames, filenames in os.walk(root):
@@ -301,6 +352,8 @@ class Extractor:
                 self.result.files_seen += 1
                 self._extract_file(path, root)
         self._collect_dependencies(root)
+        if self.cache_path is not None:
+            _write_extract_cache(self.cache_path, self.result)
         self._finish()
         return self.result
 
@@ -330,6 +383,13 @@ class Extractor:
             self.result.errors.append(f"{path}: {exc}")
             return
         rel = path.resolve().relative_to(root.resolve()).as_posix()
+        digest = hashlib.sha256(source).hexdigest()
+        cached = None if self.full else (self._cache.get("files") or {}).get(rel)
+        if cached and cached.get("hash") == digest:
+            self._load_cached_file(cached)
+            self.result.cache_hits += 1
+            self.result.files_extracted += 1
+            return
         file_id = self._next_file_id
         self._next_file_id += 1
         text = source.decode("utf-8", errors="replace")
@@ -340,6 +400,7 @@ class Extractor:
                 "Language": language,
                 "Lines": text.count("\n") + (0 if text.endswith("\n") or not text else 1),
                 "Bytes": len(source),
+                "Hash": digest,
             },
         )
         parser_key = _parser_key(language, path.suffix.lower())
@@ -355,6 +416,42 @@ class Extractor:
         walker.walk(tree.root_node, function_id=0, function_name="")
         walker.emit_flows()
         self.result.files_extracted += 1
+
+    def _load_cached_file(self, cached: dict) -> None:
+        tables = cached.get("tables") or {}
+        file_id = self._next_file_id
+        self._next_file_id += 1
+        function_ids: dict[int, int] = {}
+        call_ids: dict[int, int] = {}
+        for row in tables.get("Files") or []:
+            item = dict(row)
+            item["Id"] = file_id
+            self.result.tables["Files"].append(item)
+        for row in tables.get("Functions") or []:
+            item = dict(row)
+            old_id = int(item.get("Id") or 0)
+            item["FileId"] = file_id
+            self.result.add("Functions", item)
+            function_ids[old_id] = self.result.tables["Functions"][-1]["Id"]
+        for row in tables.get("Calls") or []:
+            item = dict(row)
+            old_id = int(item.get("Id") or 0)
+            item["FileId"] = file_id
+            item["FunctionId"] = function_ids.get(int(item.get("FunctionId") or 0), 0)
+            self.result.add("Calls", item)
+            call_ids[old_id] = self.result.tables["Calls"][-1]["Id"]
+        for table in CACHE_TABLES:
+            if table in {"Files", "Functions", "Calls"}:
+                continue
+            for row in tables.get(table) or []:
+                item = dict(row)
+                if "FileId" in item:
+                    item["FileId"] = file_id
+                if "FunctionId" in item:
+                    item["FunctionId"] = function_ids.get(int(item.get("FunctionId") or 0), 0)
+                if "CallId" in item:
+                    item["CallId"] = call_ids.get(int(item.get("CallId") or 0), 0)
+                self.result.add(table, item)
 
 
 @dataclass
@@ -389,6 +486,7 @@ class FileWalker:
     def walk(self, node: Node, function_id: int, function_name: str) -> None:
         if node.type in FUNCTION_TYPES[self.parser_key]:
             function_id, function_name = self._record_function(node)
+            self._record_function_routes(node, function_id, function_name)
         if node.type in CLASS_TYPES[self.parser_key]:
             self._record_class(node)
         if node.type in CALL_TYPES[self.parser_key]:
@@ -400,7 +498,13 @@ class FileWalker:
         if node.type in BRANCH_TYPES:
             self._record_branch(node, function_id, function_name)
         if node.type == "decorator":
-            self._record_guard_text(_text(node, self.source).lstrip("@"), node, function_id, function_name, "auth")
+            text = _text(node, self.source).lstrip("@")
+            if is_guard(text):
+                self._record_guard_text(text, node, function_id, function_name, "auth")
+            if function_id:
+                self._record_route_text(text, node, function_id, function_name)
+        if node.type in {"annotation", "marker_annotation"} and function_id:
+            self._record_route_text(_text(node, self.source).lstrip("@"), node, function_id, function_name)
         if node.type in LITERAL_TYPES[self.parser_key]:
             self._record_literal(node, function_id, function_name)
         if node.type in COMMENT_TYPES[self.parser_key]:
@@ -436,7 +540,12 @@ class FileWalker:
             "php",
             "c",
             "cpp",
+            "swift",
         }:
+            self._record_mod_import(node)
+        if node.type in {"use_declaration", "import_header"} or (
+            self.language == "kotlin" and node.type == "import"
+        ):
             self._record_mod_import(node)
         if node.type in {"call_expression", "call"} and self.language not in {"python", "go"}:
             self._record_require(node)
@@ -485,6 +594,8 @@ class FileWalker:
         self.function_nodes[function_id] = node
         self.taint_by_function[function_id] = {}
         self._record_parameters(node, function_id, name)
+        if params_node is None:
+            self._record_direct_parameters(node, function_id, name)
         return function_id, name
 
     def _record_class(self, node: Node) -> None:
@@ -539,6 +650,105 @@ class FileWalker:
                 },
             )
             index += 1
+
+    def _record_direct_parameters(self, node: Node, function_id: int, function_name: str) -> None:
+        index = 0
+        for child in node.children:
+            if child.type != "parameter":
+                continue
+            name = _text(_child_field(child, "name"), self.source) or _last_identifier(child, self.source)
+            if not name:
+                continue
+            self.result.add(
+                "Parameters",
+                {
+                    "FileId": self.file_id,
+                    "File": self.file,
+                    "Language": self.language,
+                    "FunctionId": function_id,
+                    "Function": function_name,
+                    "Name": name.split(":")[0].strip(),
+                    "Index": index,
+                    "StartLine": _line(child),
+                },
+            )
+            index += 1
+
+    def _record_function_routes(self, node: Node, function_id: int, function_name: str) -> None:
+        parent = node.parent
+        if parent is None:
+            return
+        for child in parent.children:
+            if child.start_byte >= node.start_byte:
+                break
+            if child.type in {"decorator", "annotation", "marker_annotation"}:
+                self._record_route_text(_text(child, self.source).lstrip("@"), child, function_id, function_name)
+
+    def _record_route_call(self, node: Node, callee: str, function_id: int, function_name: str) -> None:
+        parent = node.parent
+        while parent is not None:
+            if parent.type == "decorator":
+                return
+            parent = parent.parent
+        short = callee.split(".")[-1].lower()
+        if short not in {"get", "post", "put", "delete", "patch", "route", "use"}:
+            return
+        args = self._args(node)
+        if not args:
+            return
+        path = _text(args[0], self.source).strip("'\"")
+        if not path.startswith("/"):
+            return
+        method = "GET" if short in {"get", "route", "use"} else short.upper()
+        handler = function_name
+        handler_id = function_id
+        if not handler and len(args) > 1:
+            handler = _text(args[1], self.source).split("(")[0].strip()
+        self._add_route(method, path, node, handler_id, handler)
+
+    def _record_route_text(
+        self,
+        text: str,
+        node: Node,
+        function_id: int,
+        function_name: str,
+    ) -> None:
+        lowered = text.lower()
+        if not any(token in lowered for token in ("route", "mapping", "get(", "post(", "put(", "delete(", "patch(")):
+            return
+        method = "GET"
+        for candidate in ("POST", "PUT", "DELETE", "PATCH", "GET"):
+            if candidate.lower() in lowered:
+                method = candidate
+                break
+        path = ""
+        if "(" in text and ")" in text:
+            inner = text.split("(", 1)[1].rsplit(")", 1)[0]
+            path = inner.split(",")[0].strip().strip("'\"")
+        if path.startswith("/") or "route" in lowered or "mapping" in lowered:
+            self._add_route(method, path or "/", node, function_id, function_name)
+
+    def _add_route(
+        self,
+        method: str,
+        path: str,
+        node: Node,
+        function_id: int,
+        function_name: str,
+    ) -> None:
+        self.result.add(
+            "Routes",
+            {
+                "FileId": self.file_id,
+                "File": self.file,
+                "Language": self.language,
+                "FunctionId": function_id,
+                "Function": function_name,
+                "Method": method,
+                "Path": path,
+                "StartLine": _line(node),
+            },
+        )
 
     def _record_literal(self, node: Node, function_id: int, function_name: str) -> None:
         text = _text(node, self.source)
@@ -653,6 +863,14 @@ class FileWalker:
             if obj is not None and name:
                 return f"{_text(obj, self.source)}.{name.split('.')[-1]}"
             return name
+        if self.language in {"kotlin", "swift"}:
+            for child in node.children:
+                if child.type in {"value_arguments", "call_suffix", "(", ")"}:
+                    continue
+                text = _text(child, self.source)
+                if text:
+                    return text
+            return _text(node, self.source).split("(", 1)[0]
         if self.language == "ruby":
             method = _child_field(node, "method") or _child_field(node, "name")
             receiver = _child_field(node, "receiver")
@@ -668,6 +886,16 @@ class FileWalker:
 
     def _args(self, node: Node) -> list[Node]:
         args = _child_field(node, "arguments")
+        if args is None:
+            for child in node.children:
+                if child.type in {"arguments", "value_arguments"}:
+                    args = child
+                    break
+                if child.type == "call_suffix":
+                    for nested in child.children:
+                        if nested.type == "value_arguments":
+                            args = nested
+                            break
         if args is None:
             return []
         skip = {",", "(", ")", "argument"}
@@ -765,6 +993,7 @@ class FileWalker:
             )
         if is_guard(callee):
             self._record_guard_text(callee, node, function_id, function_name, "auth")
+        self._record_route_call(node, callee, function_id, function_name)
 
     def _assignment_parts(self, node: Node) -> tuple[str, Node | None]:
         if node.type == "assignment":
@@ -781,6 +1010,31 @@ class FileWalker:
             target = _text(_child_field(node, "declarator"), self.source)
             value = _child_field(node, "value")
             return target.replace("*", "").strip(), value
+        if node.type == "let_declaration":
+            target = _text(_child_field(node, "pattern") or _child_field(node, "name"), self.source)
+            if not target:
+                target = _last_identifier(node, self.source)
+            return target, _child_field(node, "value")
+        if node.type == "property_declaration":
+            target = ""
+            value = None
+            seen_eq = False
+            for child in node.children:
+                if child.type == "=":
+                    seen_eq = True
+                    continue
+                if not seen_eq and child.type in {
+                    "identifier",
+                    "simple_identifier",
+                    "variable_declaration",
+                    "pattern",
+                }:
+                    target = _text(child, self.source).replace("val", "").replace("var", "").replace("let", "").strip()
+                    if child.type in {"variable_declaration", "pattern"}:
+                        target = _last_identifier(child, self.source) or target
+                elif seen_eq:
+                    value = child
+            return target, value
         if node.type == "local_declaration_statement":
             text = _text(node, self.source)
             if "=" in text:
@@ -1451,7 +1705,7 @@ def _nested_name(node: Node, source: bytes) -> str:
 
 
 def _nested_params(node: Node) -> Node | None:
-    for field in ("parameters", "parameter_list"):
+    for field in ("parameters", "parameter_list", "function_value_parameters"):
         params = _child_field(node, field)
         if params is not None:
             return params
@@ -1462,7 +1716,7 @@ def _nested_params(node: Node) -> Node | None:
             if params is not None:
                 return params
     for child in node.children:
-        if child.type in {"parameter_list", "formal_parameters", "method_parameters"}:
+        if child.type in {"parameter_list", "formal_parameters", "method_parameters", "function_value_parameters", "parameters"}:
             return child
         nested = _nested_params(child) if child.type in {"function_declarator", "pointer_declarator"} else None
         if nested is not None:
@@ -1527,5 +1781,33 @@ def _lookup_taint(text: str, taint: dict[str, Taint]) -> Taint | None:
     return None
 
 
-def extract(path: str | Path) -> ExtractResult:
-    return Extractor().extract_path(Path(path))
+def extract(path: str | Path, cache_path: Path | None = None, full: bool = False) -> ExtractResult:
+    return Extractor().extract_path(Path(path), cache_path=cache_path, full=full)
+
+
+def _load_extract_cache(cache_path: Path | None) -> dict:
+    if cache_path is None or not cache_path.exists():
+        return {}
+    try:
+        data = json.loads(cache_path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+    if data.get("version") != CACHE_VERSION:
+        return {}
+    return data
+
+
+def _write_extract_cache(cache_path: Path, result: ExtractResult) -> None:
+    files: dict[str, dict] = {}
+    for row in result.tables["Files"]:
+        files[row["Path"]] = {"hash": row.get("Hash") or "", "tables": {name: [] for name in CACHE_TABLES}}
+        files[row["Path"]]["tables"]["Files"].append(dict(row))
+    for table in CACHE_TABLES:
+        if table == "Files":
+            continue
+        for row in result.tables[table]:
+            path = row.get("File")
+            if path in files:
+                files[path]["tables"][table].append(dict(row))
+    cache_path.parent.mkdir(parents=True, exist_ok=True)
+    cache_path.write_text(json.dumps({"version": CACHE_VERSION, "files": files}), encoding="utf-8")

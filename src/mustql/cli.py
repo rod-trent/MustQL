@@ -32,6 +32,7 @@ def main(argv: list[str] | None = None) -> int:
     extract_p = sub.add_parser("extract", help="Extract a repository into a local MustQL database.")
     extract_p.add_argument("path", nargs="?", default=".", help="File or directory to extract.")
     extract_p.add_argument("--db", help="Database path. Defaults to <path>/.mustql/mustql.db.")
+    extract_p.add_argument("--full", action="store_true", help="Ignore the extract cache and reparse every file.")
 
     query_p = sub.add_parser("query", help="Run a MustQL query against an extracted database.")
     query_p.add_argument("text", nargs="?", help="MustQL query text.")
@@ -169,8 +170,10 @@ def _dispatch(args: argparse.Namespace) -> int:
     if args.command == "extract":
         root = Path(args.path)
         db_path = Path(args.db) if args.db else default_db_path(root if root.is_dir() else root.parent)
-        _, summary = extract_to_db(root, db_path)
+        _, summary = extract_to_db(root, db_path, full=args.full)
         print(f"Extracted {summary['files_extracted']} files into {summary['database']}")
+        if summary.get("cache_hits"):
+            print(f"  cache hits: {summary['cache_hits']}")
         for table, count in summary["counts"].items():
             print(f"  {table}: {count}")
         if summary["errors"]:

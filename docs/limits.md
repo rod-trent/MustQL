@@ -1,11 +1,12 @@
 # Limits
 
-MustQL 0.9 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
+MustQL 0.10 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
 
 ## Extraction
 
 - No build step. Incomplete or invalid files are parsed best-effort.
-- Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, and C++ are extracted.
+- Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift are extracted.
+- Extract hashes each file and reuses unchanged rows, then rebuilds aliases, call edges, and flows.
 - tree-sitter sees syntax. Import aliases are resolved by name. Types and dynamic calls are still best-effort.
 - Call edges prefer an imported file, then the same file, then a same-language name match.
 
@@ -21,7 +22,7 @@ MustQL 0.9 is a working code-query engine. It is broader than the first hunter, 
 
 ## Language
 
-- The query language is a KQL-inspired pipeline language with `let`, `fn`, `union`, `search`, `graph`, `flow`, and several join kinds.
+- The query language is a KQL-inspired pipeline language with `let`, `fn`, parameterized functions, `union`, `search`, `graph`, `flow`, and several join kinds.
 - `graph` walks `CallEdges`. It is a bounded reachability walk.
 - `Branches` and `Guards` record control flow and modeled auth checks. Guard matching is name-based.
 
@@ -31,6 +32,7 @@ MustQL 0.9 is a working code-query engine. It is broader than the first hunter, 
 - `Threats.Reachable` is true when MustQL sees a matching import or call for that package.
 - `Threats.ApiReachable` is true when a catalogued vulnerable API for that advisory is called.
 - Reachability is name-based. It does not prove the vulnerable function in the advisory is the one that ran.
+- Lockfiles pin versions when present, including Poetry, Pipfile, uv, Yarn, pnpm, and Cargo.
 - Version ranges are reduced best-effort when a lockfile is missing.
 - Local indicators match import names.
 

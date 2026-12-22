@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 TABLES: dict[str, list[str]] = {
-    "Files": ["Id", "Path", "Language", "Lines", "Bytes"],
+    "Files": ["Id", "Path", "Language", "Lines", "Bytes", "Hash"],
     "Functions": [
         "Id",
         "FileId",
@@ -210,10 +210,21 @@ TABLES: dict[str, list[str]] = {
         "Condition",
         "StartLine",
     ],
+    "Routes": [
+        "Id",
+        "FileId",
+        "File",
+        "Language",
+        "FunctionId",
+        "Function",
+        "Method",
+        "Path",
+        "StartLine",
+    ],
 }
 
 TABLE_HELP: dict[str, str] = {
-    "Files": "One row per extracted source file.",
+    "Files": "One row per extracted source file, including a content hash.",
     "Functions": "One row per function or method.",
     "Calls": "One row per call site, including the resolved callee after import aliases.",
     "Arguments": "One row per call argument.",
@@ -234,4 +245,5 @@ TABLE_HELP: dict[str, str] = {
     "Accesses": "Attribute and index reads and writes such as obj.cmd or args[0].",
     "Branches": "Control-flow branches such as if, switch, try, for, and while.",
     "Guards": "Modeled auth, permission, and check sites that can protect a later sink.",
+    "Routes": "HTTP route handlers such as Flask routes or Express app.get paths.",
 }

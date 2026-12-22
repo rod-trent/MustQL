@@ -179,7 +179,7 @@ class Query:
 @dataclass
 class Script:
     lets: list[tuple[str, Query]] = field(default_factory=list)
-    functions: list[tuple[str, Query]] = field(default_factory=list)
+    functions: list[tuple[str, list[str], Query]] = field(default_factory=list)
     query: Query | None = None
 
 
@@ -190,7 +190,7 @@ class Parser:
 
     def parse_script(self) -> Script:
         lets: list[tuple[str, Query]] = []
-        functions: list[tuple[str, Query]] = []
+        functions: list[tuple[str, list[str], Query]] = []
         while self._check_keyword("let") or self._check_keyword("fn"):
             if self._check_keyword("let"):
                 self._advance()
@@ -205,18 +205,24 @@ class Parser:
         self._expect("EOF", "end of query")
         return Script(lets=lets, functions=functions, query=query)
 
-    def _function(self) -> tuple[str, Query]:
+    def _function(self) -> tuple[str, list[str], Query]:
         self._expect_keyword("fn")
         name = self._expect_ident("a function name")
         self._expect("(", "'(' after function name")
-        self._expect(")", "')' after function name")
+        params: list[str] = []
+        if not self._check(")"):
+            params.append(self._expect_ident("a function parameter"))
+            while self._check(","):
+                self._advance()
+                params.append(self._expect_ident("a function parameter"))
+        self._expect(")", "')' after function parameters")
         if self._check("OP") and self._current().value == "=":
             self._advance()
-            return name, self._query()
+            return name, params, self._query()
         self._expect("{", "'{' after function signature")
         query = self._query()
         self._expect("}", "'}' after function body")
-        return name, query
+        return name, params, query
 
     def parse(self) -> Query:
         script = self.parse_script()
@@ -250,8 +256,19 @@ class Parser:
         table = self._expect_ident("a table or function name")
         if self._check("("):
             self._advance()
+            args = self._call_args()
             self._expect(")", "')' after function call")
+            return ("call", table, args)
         return ("table", table)
+
+    def _call_args(self) -> list[Any]:
+        if self._check(")"):
+            return []
+        args = [self._primary()]
+        while self._check(","):
+            self._advance()
+            args.append(self._primary())
+        return args
 
     def _union_inputs(self) -> list[Any]:
         items = [self._union_input()]
@@ -813,6 +830,8 @@ def _source_rows(source: Any, tables: dict[str, list[dict]]) -> list[dict]:
                 f"Unknown table '{table}'. Available tables: {', '.join(tables)}."
             )
         return [dict(row) for row in tables[table]]
+    if kind == "call":
+        return _call_query_function(source[1], source[2], tables)
     if kind == "union":
         return _union_rows(source[1], tables)
     if kind == "flow":
@@ -1065,13 +1084,41 @@ def _graph(
     return out
 
 
+def _bind_params(tables: dict[str, list[dict]], values: dict[str, Any]) -> dict[str, list[dict]]:
+    if not values:
+        return tables
+    bound = {}
+    for name, rows in tables.items():
+        if name.startswith("_"):
+            bound[name] = rows
+            continue
+        bound[name] = [{**row, **values} for row in rows]
+    return bound
+
+
+def _call_query_function(name: str, args: list[Any], tables: dict[str, list[dict]]) -> list[dict]:
+    functions = tables.get("_Functions") or {}
+    if name not in functions:
+        if name in tables and not args:
+            return [dict(row) for row in tables[name]]
+        raise MustQLError(f"Unknown function '{name}'.")
+    params, query = functions[name]
+    if len(args) != len(params):
+        raise MustQLError(f"Function '{name}' expects {len(params)} argument(s).")
+    values = {param: eval_expr(arg, {}) for param, arg in zip(params, args)}
+    return execute(query, _bind_params(tables, values))
+
+
 def run_query(text: str, tables: dict[str, list[dict]]) -> list[dict]:
     script = parse_script(text)
-    env = {name: [dict(row) for row in rows] for name, rows in tables.items()}
+    env: dict[str, Any] = {name: [dict(row) for row in rows] for name, rows in tables.items()}
+    env["_Functions"] = {}
     for name, query in script.lets:
         env[name] = execute(query, env)
-    for name, query in script.functions:
-        env[name] = execute(query, env)
+    for name, params, query in script.functions:
+        env["_Functions"][name] = (params, query)
+        if not params:
+            env[name] = execute(query, env)
     if script.query is None:
         raise MustQLError("Query is empty.")
     return execute(script.query, env)

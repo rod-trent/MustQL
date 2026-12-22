@@ -1,7 +1,7 @@
 # CLI
 
 ```text
-mustql extract [path] [--db PATH]
+mustql extract [path] [--db PATH] [--full]
 mustql query [TEXT] [--file FILE] [--path PATH] [--db PATH] [--format table|json|csv]
 mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE] [--baseline] [--baseline-file FILE] [--suppressions FILE] [--diff REF]
 mustql baseline write [--pack NAME] [--path PATH] [--db PATH] [--baseline-file FILE]
@@ -21,6 +21,8 @@ mustql status [--path PATH] [--db PATH]
 Parse a file or directory and write a SQLite database.
 
 Default database: `<path>/.mustql/mustql.db`
+
+Extract hashes each source file and reuses unchanged rows from `.mustql/extract-cache.json`. Pass `--full` to reparse every file.
 
 ## query
 

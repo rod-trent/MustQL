@@ -1,0 +1,8 @@
+// @id mustql/missing-authz
+// @name Route reaches a sink without a guard
+// @severity error
+// @description An HTTP route handler reaches an unsanitized sink and has no modeled auth or permission guard.
+Routes
+| join kind=inner (Flows | where Sanitized == false) on FunctionId
+| join kind=leftanti (Guards) on FunctionId
+| project File, Function, Method, Path, SinkCall, StartLine

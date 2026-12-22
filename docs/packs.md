@@ -35,6 +35,7 @@ Flows
 | `mustql/insecure-crypto` | Weak hash or cipher APIs such as MD5 or SHA-1 |
 | `mustql/insecure-tls` | TLS verification disabled |
 | `mustql/unguarded-code-sink` | Code sink in a function with no modeled guard |
+| `mustql/missing-authz` | HTTP route handler reaches a sink with no modeled guard |
 
 ```bash
 mustql packs
