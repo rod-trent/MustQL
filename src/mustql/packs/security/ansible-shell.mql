@@ -1,0 +1,8 @@
+// @id mustql/ansible-shell
+// @name Ansible shell task
+// @severity warning
+// @description An Ansible play runs a shell or command task.
+Iac
+| where Kind == "ansible"
+| where Name endswith "shell" or Name endswith "command" or Value contains "shell=" or Value startswith "shell"
+| project File, Name, Value, StartLine

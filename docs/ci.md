@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - uses: rod-trent/MustQL@v0.12.0
+      - uses: rod-trent/MustQL@v0.13.0
         with:
           path: .
           pack: security
@@ -28,7 +28,7 @@ jobs:
           diff: origin/main
 ```
 
-The action extracts the repository, runs the pack, writes SARIF, and uploads it with `github/codeql-action/upload-sarif`. The example pins `v0.12.0`. Until that tag is published, use `rod-trent/MustQL@v0.11.2`.
+The action extracts the repository, runs the pack, writes SARIF, and uploads it with `github/codeql-action/upload-sarif`. The example pins `v0.13.0`. Until that tag is published, use `rod-trent/MustQL@v0.12.0`.
 
 Inputs:
 

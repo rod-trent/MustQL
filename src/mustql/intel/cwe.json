@@ -3,5 +3,21 @@
   "CWE-89": "SQL Injection",
   "CWE-94": "Code Injection",
   "CWE-95": "Eval Injection",
-  "CWE-502": "Deserialization of Untrusted Data"
+  "CWE-502": "Deserialization of Untrusted Data",
+  "CWE-22": "Path Traversal",
+  "CWE-79": "Cross-site Scripting",
+  "CWE-862": "Missing Authorization",
+  "CWE-918": "Server-Side Request Forgery",
+  "CWE-1336": "Server-Side Template Injection",
+  "CWE-611": "XML External Entity",
+  "CWE-601": "Open Redirect",
+  "CWE-798": "Hard-coded Credentials",
+  "CWE-328": "Weak Hash",
+  "CWE-295": "Improper Certificate Validation",
+  "CWE-829": "Inclusion of Functionality from Untrusted Control Sphere",
+  "CWE-494": "Download of Code Without Integrity Check",
+  "CWE-250": "Execution with Unnecessary Privileges",
+  "CWE-284": "Improper Access Control",
+  "CWE-347": "Improper Verification of Cryptographic Signature",
+  "CWE-306": "Missing Authentication for Critical Function"
 }

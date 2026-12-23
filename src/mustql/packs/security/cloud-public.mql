@@ -1,0 +1,8 @@
+// @id mustql/cloud-public
+// @name Cloud template exposes a public range or ACL
+// @severity error
+// @description CloudFormation, Bicep, or Ansible opens a public CIDR or public access.
+Iac
+| where Kind in ("cloudformation", "bicep", "ansible", "kubernetes", "helm")
+| where Value contains "0.0.0.0/0" or Value contains "public-read" or Value contains "PublicAccess"
+| project File, Kind, Name, Value, StartLine

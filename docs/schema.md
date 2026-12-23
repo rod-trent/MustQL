@@ -1,6 +1,6 @@
 # Schema
 
-Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, Swift, GitHub Actions, Docker, shell, and Terraform.
+Every supported language is extracted into the same tables. Queries target these tables, so one hunt can run across Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, Swift, GitHub Actions, Docker, shell, Terraform, Kubernetes, Helm, CloudFormation, Bicep, and Ansible.
 
 | Table | What a row is |
 | --- | --- |
@@ -29,7 +29,7 @@ Every supported language is extracted into the same tables. Queries target these
 | `Workflows` | A GitHub Actions job, `uses` step, or `run` step |
 | `Docker` | A Dockerfile instruction, including the build stage |
 | `Shell` | A shell script command |
-| `Iac` | A Terraform block or attribute |
+| `Iac` | A Terraform, Kubernetes, Helm, CloudFormation, Bicep, or Ansible fact |
 
 ## Files
 

@@ -1,6 +1,6 @@
 # Limits
 
-MustQL 0.12 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
+MustQL 0.13 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
 
 ## Extraction
 
@@ -10,8 +10,9 @@ MustQL 0.12 is a working code-query engine. It is broader than the first hunter,
 - Dockerfiles are parsed as instructions, including continued lines and named or numbered build stages. MustQL does not run a build or expand `ARG` values from the environment.
 - Shell scripts are split into commands, including continued lines. Simple local assignments such as `FETCH=curl` are expanded in later commands. MustQL does not execute the script or expand command substitution.
 - Terraform is parsed into blocks and attributes. Locals, variable defaults, and local module inputs are interpolated after extract. Remote modules are recorded by source and are not downloaded.
+- Kubernetes, Helm, CloudFormation, Bicep, and Ansible are extracted into `Iac`. MustQL records the values it sees. It does not render Helm charts or evaluate CloudFormation conditions.
 - Extract hashes each file and reuses unchanged rows, then rebuilds aliases, call edges, flows, and Terraform interpolation.
-- tree-sitter sees syntax. Import aliases are resolved by name. Types and dynamic calls are still best-effort.
+- tree-sitter sees syntax. Import aliases are resolved by name. Assigned callees, `getattr` lookups, and request-like parameter names are resolved. Full type inference is still best-effort.
 - Call edges prefer an imported file, then the same file, then a same-language name match.
 
 ## Flows

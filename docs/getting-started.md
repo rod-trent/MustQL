@@ -1,6 +1,6 @@
 # Getting started
 
-MustQL has three steps: extract, query, scan.
+MustQL can scan a repository in one command. Extract is still available when you want to inspect the database first.
 
 ## 1. Install
 
@@ -24,7 +24,17 @@ mustql init
 
 That writes `mustql.yaml`, a local pack under `.mustql/packs/local/`, and `.github/workflows/mustql.yml` when those files are missing. The starter workflow installs MustQL with `python -m pip install mustql`.
 
-## 2. Extract
+## 2. Scan
+
+```bash
+mustql scan --path path/to/repo
+mustql hunt "show remote input that reaches eval" --path path/to/repo
+mustql scan --path path/to/repo --format html --out mustql-review.html
+```
+
+`scan`, `query`, `hunt`, and `review` extract the repository when needed. `scan` exits with code `1` when it finds rows, so CI can fail the build.
+
+## 3. Extract
 
 ```bash
 mustql extract path/to/repo
@@ -32,9 +42,9 @@ mustql extract path/to/repo
 
 This writes `path/to/repo/.mustql/mustql.db`. Extraction uses tree-sitter, so the target project does not need to compile.
 
-Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.go`, `.java`, `.cs`, `.rb`, `.php`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.rs`, `.kt`, `.kts`, `.swift`, `.sh`, `.bash`, `.tf`. Extract also reads `Dockerfile`, `Dockerfile.*`, and `.github/workflows/*.yml`.
+Supported suffixes: `.py`, `.js`, `.jsx`, `.mjs`, `.cjs`, `.ts`, `.tsx`, `.go`, `.java`, `.cs`, `.rb`, `.php`, `.c`, `.h`, `.cc`, `.cpp`, `.cxx`, `.hpp`, `.rs`, `.kt`, `.kts`, `.swift`, `.sh`, `.bash`, `.tf`, `.bicep`. Extract also reads `Dockerfile`, `Dockerfile.*`, `.github/workflows/*.yml`, Kubernetes and Helm YAML, CloudFormation, and Ansible playbooks.
 
-## 3. Query
+## 4. Query
 
 ```bash
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
@@ -42,7 +52,7 @@ mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine
 
 Start with a table name. Add operators with `|`.
 
-## 4. Scan
+## 5. Scan options
 
 ```bash
 mustql scan --pack security

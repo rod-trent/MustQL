@@ -1,0 +1,7 @@
+// @id mustql/jwt-decode
+// @name JWT decoded without a verified key path
+// @severity warning
+// @description A JWT decode call is present. Confirm the algorithm and key are verified.
+Calls
+| where ResolvedCallee contains "jwt.decode" or Callee contains "jwt.decode" or ResolvedCallee contains "jsonwebtoken"
+| project File, Function, Callee, StartLine

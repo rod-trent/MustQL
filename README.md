@@ -34,9 +34,10 @@ python -m pip install -e .
 
 ```bash
 mustql init
-mustql extract examples/vulnerable
-mustql query "Calls | where Callee == \"eval\" | project File, Function, StartLine"
-mustql scan --pack security
+mustql scan --path examples/vulnerable
+mustql hunt "show remote input that reaches eval" --path examples/vulnerable
+mustql query "Calls | where Callee == \"eval\" | project File, Function, StartLine" --path examples/vulnerable
+mustql scan --pack security --format html --out mustql-review.html
 mustql intel update
 mustql scan --intel
 mustql review
@@ -54,12 +55,16 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.12 does
+## What version 0.13 does
 
 - Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift
-- Parses GitHub Actions workflows, Dockerfiles, shell scripts, and Terraform into `Workflows`, `Docker`, `Shell`, and `Iac`
+- Parses GitHub Actions workflows, Dockerfiles, shell scripts, Terraform, Kubernetes, Helm, CloudFormation, Bicep, and Ansible
 - Records workflow expressions, Docker build stages, simple shell expansion, and local Terraform module inputs
-- Hunts unpinned actions, curl-to-shell, privileged containers, root users, and public exposure
+- Resolves assigned callees, `getattr` lookups, and request-like parameters
+- Runs `scan`, `query`, `hunt`, and `review` without a separate extract step
+- Accepts a plain hunt request and shows the engine rows
+- Writes review notes and an HTML findings report with CWE and fix guidance
+- Hunts unpinned actions, curl-to-shell, privileged containers, root users, public exposure, and framework-specific sinks
 - Writes SARIF `codeFlows` from finding paths
 - Scaffolds `mustql.yaml`, a local pack, and a GitHub workflow with `mustql init`
 - Reads lockfiles including Poetry, Pipfile, uv, Yarn, pnpm, and Cargo

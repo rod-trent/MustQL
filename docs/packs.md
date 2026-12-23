@@ -41,6 +41,17 @@ Flows
 | `mustql/privileged-container` | Container started or built with privileged mode |
 | `mustql/docker-root-user` | Dockerfile sets `USER root` |
 | `mustql/public-exposure` | Public ACL, open CIDR, or public container port |
+| `mustql/django-mark-safe` | Untrusted HTML reaches Django `mark_safe` |
+| `mustql/flask-ssti` | Request data reaches Flask `render_template_string` |
+| `mustql/express-send` | Request data reaches Express `res.send` or `res.write` |
+| `mustql/spring-jdbc` | Request data reaches a Spring JDBC query |
+| `mustql/aspnet-sql` | Request data reaches `SqlCommand` |
+| `mustql/rails-html-safe` | Request data reaches Rails `html_safe` or `raw` |
+| `mustql/laravel-raw-sql` | Request data reaches Laravel raw SQL |
+| `mustql/k8s-privileged` | Kubernetes or Helm enables privileged mode or host networking |
+| `mustql/cloud-public` | CloudFormation, Bicep, Ansible, Kubernetes, or Helm exposes a public range |
+| `mustql/ansible-shell` | Ansible runs a shell or command task |
+| `mustql/jwt-decode` | JWT decode call that needs signature verification |
 
 ```bash
 mustql packs

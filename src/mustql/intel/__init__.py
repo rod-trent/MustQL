@@ -27,6 +27,66 @@ RULE_CWES: dict[str, list[str]] = {
     "mustql/remote-to-path": ["CWE-22"],
     "mustql/remote-to-html": ["CWE-79"],
     "mustql/remote-to-ssrf": ["CWE-918"],
+    "mustql/remote-to-ssti": ["CWE-1336"],
+    "mustql/remote-to-xxe": ["CWE-611"],
+    "mustql/remote-to-redirect": ["CWE-601"],
+    "mustql/remote-to-html": ["CWE-79"],
+    "mustql/hardcoded-secret": ["CWE-798"],
+    "mustql/insecure-crypto": ["CWE-328"],
+    "mustql/insecure-tls": ["CWE-295"],
+    "mustql/unpinned-action": ["CWE-829"],
+    "mustql/curl-pipe-shell": ["CWE-494"],
+    "mustql/privileged-container": ["CWE-250"],
+    "mustql/docker-root-user": ["CWE-250"],
+    "mustql/public-exposure": ["CWE-284"],
+    "mustql/django-mark-safe": ["CWE-79"],
+    "mustql/flask-ssti": ["CWE-1336"],
+    "mustql/express-send": ["CWE-79"],
+    "mustql/spring-jdbc": ["CWE-89"],
+    "mustql/aspnet-sql": ["CWE-89"],
+    "mustql/rails-html-safe": ["CWE-79"],
+    "mustql/laravel-raw-sql": ["CWE-89"],
+    "mustql/k8s-privileged": ["CWE-250"],
+    "mustql/cloud-public": ["CWE-284"],
+    "mustql/ansible-shell": ["CWE-78"],
+    "mustql/jwt-decode": ["CWE-347"],
+    "mustql/unguarded-code-sink": ["CWE-306"],
+}
+
+RULE_FIXES: dict[str, str] = {
+    "mustql/remote-to-eval": "Replace eval or exec with a parser or an allow-listed operation.",
+    "mustql/dangerous-eval": "Remove eval or exec, or confine it to a constant expression.",
+    "mustql/remote-to-command": "Pass command arguments as a list and avoid a shell.",
+    "mustql/command-sinks": "Avoid shell execution, or allow-list the command and arguments.",
+    "mustql/remote-to-sql": "Use bound parameters instead of string-built SQL.",
+    "mustql/dangerous-deserialize": "Load data with a safe parser such as json or yaml.safe_load.",
+    "mustql/missing-authz": "Add an authentication or permission guard before the sink.",
+    "mustql/remote-to-path": "Resolve the path under a fixed root and reject parent segments.",
+    "mustql/remote-to-html": "Escape or sanitize HTML before writing it to the response.",
+    "mustql/remote-to-ssrf": "Allow-list outbound hosts and block link-local and metadata addresses.",
+    "mustql/remote-to-ssti": "Render a fixed template and pass input as data.",
+    "mustql/remote-to-xxe": "Disable external entities in the XML parser.",
+    "mustql/remote-to-redirect": "Allow-list redirect targets.",
+    "mustql/hardcoded-secret": "Move the secret to a vault or environment variable and rotate it.",
+    "mustql/insecure-crypto": "Use a current password hash or AEAD cipher.",
+    "mustql/insecure-tls": "Enable certificate verification.",
+    "mustql/unpinned-action": "Pin the action to a commit SHA or an immutable version tag.",
+    "mustql/curl-pipe-shell": "Download a pinned artifact and verify its checksum before running it.",
+    "mustql/privileged-container": "Drop privileged mode and unnecessary capabilities.",
+    "mustql/docker-root-user": "Create a non-root user and set USER to that account.",
+    "mustql/public-exposure": "Restrict the ACL, CIDR, or published port to the required principals.",
+    "mustql/django-mark-safe": "Escape the value, or mark safe only a constant string.",
+    "mustql/flask-ssti": "Use render_template with a fixed template name.",
+    "mustql/express-send": "Escape HTML before sending request data.",
+    "mustql/spring-jdbc": "Use bound parameters in the JDBC query.",
+    "mustql/aspnet-sql": "Use SqlParameter values instead of concatenated SQL.",
+    "mustql/rails-html-safe": "Leave the value escaped unless it is a trusted constant.",
+    "mustql/laravel-raw-sql": "Use query bindings instead of raw SQL.",
+    "mustql/k8s-privileged": "Set privileged to false and disable hostNetwork unless it is required.",
+    "mustql/cloud-public": "Limit the exposed range or public access setting.",
+    "mustql/ansible-shell": "Prefer a module over shell, and quote or avoid untrusted input.",
+    "mustql/jwt-decode": "Verify the signature, algorithm, issuer, and audience.",
+    "mustql/unguarded-code-sink": "Add a guard, or stop passing untrusted input to the code sink.",
 }
 
 
@@ -45,6 +105,7 @@ def enrich_finding(finding: dict) -> dict:
     catalog = load_cwe_catalog()
     first_cwe = str(enriched["Cwe"]).split(",")[0]
     enriched["CweName"] = catalog.get(first_cwe, finding.get("CweName") or "")
+    enriched["Fix"] = finding.get("Fix") or RULE_FIXES.get(str(finding.get("RuleId") or ""), "")
     return enriched
 
 

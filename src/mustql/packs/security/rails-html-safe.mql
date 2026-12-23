@@ -1,0 +1,8 @@
+// @id mustql/rails-html-safe
+// @name Rails html_safe on untrusted input
+// @severity error
+// @description Request data reaches html_safe or raw.
+Flows
+| where SinkCall in ("html_safe", "raw")
+| where Sanitized == false
+| project File, Function, Source, SinkCall, Path, StartLine

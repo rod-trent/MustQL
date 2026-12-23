@@ -1,0 +1,9 @@
+// @id mustql/laravel-raw-sql
+// @name Laravel raw SQL from input
+// @severity error
+// @description Request data reaches DB::raw, DB::select, or DB::statement.
+Flows
+| where SinkKind == "sql"
+| where SinkCall in ("raw", "select", "statement")
+| where Sanitized == false
+| project File, Function, Source, SinkCall, Path, StartLine

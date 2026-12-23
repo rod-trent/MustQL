@@ -1,0 +1,8 @@
+// @id mustql/flask-ssti
+// @name Flask template string from input
+// @severity error
+// @description Request data reaches render_template_string.
+Flows
+| where SinkCall == "render_template_string"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, Path, StartLine

@@ -3,12 +3,13 @@
 ```text
 mustql init [path]
 mustql extract [path] [--db PATH] [--full]
-mustql query [TEXT] [--file FILE] [--path PATH] [--db PATH] [--format table|json|csv]
-mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE] [--baseline] [--baseline-file FILE] [--suppressions FILE] [--diff REF]
+mustql query [TEXT] [--file FILE] [--path PATH] [--db PATH] [--format table|json|csv] [--no-extract]
+mustql hunt TEXT [--path PATH] [--db PATH] [--format table|json|csv] [--no-extract]
+mustql scan [--pack NAME] [--path PATH] [--db PATH] [--format FORMAT] [--out FILE] [--send DEST] [--url URL] [--intel] [--offline] [--intel-file FILE] [--baseline] [--baseline-file FILE] [--suppressions FILE] [--diff REF] [--no-extract]
 mustql baseline write [--pack NAME] [--path PATH] [--db PATH] [--baseline-file FILE]
 mustql intel update [--path PATH] [--db PATH] [--offline] [--intel-file FILE]
 mustql intel status [--path PATH] [--db PATH]
-mustql review [--pack NAME] [--path PATH] [--db PATH] [--prompt TEXT] [--ai] [--intel] [--offline] [--intel-file FILE] [--format text|json]
+mustql review [--pack NAME] [--path PATH] [--db PATH] [--prompt TEXT] [--ai] [--intel] [--offline] [--intel-file FILE] [--format text|notes|html|json] [--out FILE] [--no-extract]
 mustql send --input FILE --to DEST [--format FORMAT] [--out FILE] [--url URL]
 mustql tables
 mustql schema [table]
@@ -31,13 +32,22 @@ Extract hashes each source file and reuses unchanged rows from `.mustql/extract-
 
 ## query
 
-Run one MustQL query. The database must already exist. Pass the query text, or `--file` to read a `.mql` file.
+Run one MustQL query. MustQL extracts the repository first unless `--no-extract` is set. Pass the query text, or `--file` to read a `.mql` file.
+
+## hunt
+
+Turn a plain request into a MustQL query, run it, and print the engine rows. If the text is already a MustQL query, `hunt` runs it as written.
+
+```bash
+mustql hunt "show remote input that reaches eval"
+mustql hunt "find privileged kubernetes pods"
+```
 
 ## scan
 
-Run every query in a pack. Default pack: `security`.
+Run every query in a pack. Default pack: `security`. MustQL extracts the repository first unless `--no-extract` is set.
 
-Formats: `table`, `json`, `ndjson`, `csv`, `sarif`, `cef`, `leef`, `ocsf`, `ecs`, `syslog`, `hec`.
+Formats: `table`, `notes`, `html`, `json`, `ndjson`, `csv`, `sarif`, `cef`, `leef`, `ocsf`, `ecs`, `syslog`, `hec`.
 
 `--out` writes the formatted findings to a file. `--send` delivers normalized events to a SIEM destination. `--intel` also matches dependencies and imports against CVEs and threat intelligence. `--offline` skips the network and uses cache plus local intel. `--baseline` hides findings already stored in the baseline. `--diff REF` keeps findings in files changed against that git ref. `--pack local` runs repo packs.
 

@@ -8,7 +8,9 @@ import sys
 from pathlib import Path
 
 from mustql import __version__
-from mustql.engine import database_status, extract_to_db, query_db, scan_db, write_scan_baseline
+from mustql.engine import database_status, ensure_database, extract_to_db, query_db, scan_db, write_scan_baseline
+from mustql.hunt import hunt_query, looks_like_query
+from mustql.report import render_html, render_notes
 from mustql.init import init_repo
 from mustql.intel import update_intel
 from mustql.lang import MustQLError
@@ -19,7 +21,7 @@ from mustql.schema import TABLE_HELP, TABLES
 from mustql.siem import DESTINATIONS, FORMATS, normalize_findings, render_events, send_events
 from mustql.store import default_db_path, read_meta
 
-SCAN_FORMATS = ["table", "json", "ndjson", "csv", "sarif", "cef", "leef", "ocsf", "ecs", "syslog", "hec"]
+SCAN_FORMATS = ["table", "notes", "html", "json", "ndjson", "csv", "sarif", "cef", "leef", "ocsf", "ecs", "syslog", "hec"]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -44,6 +46,7 @@ def main(argv: list[str] | None = None) -> int:
     query_p.add_argument("--db", help="Database path.")
     query_p.add_argument("--path", default=".", help="Repository root used to find the default database.")
     query_p.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    query_p.add_argument("--no-extract", action="store_true", help="Use the existing database and skip extract.")
 
     scan_p = sub.add_parser("scan", help="Run a query pack and emit findings.")
     scan_p.add_argument("--pack", default="security")
@@ -60,6 +63,14 @@ def main(argv: list[str] | None = None) -> int:
     scan_p.add_argument("--baseline-file", help="Baseline JSON path. Defaults to <repo>/.mustql/baseline.json.")
     scan_p.add_argument("--suppressions", help="Suppressions JSON path. Defaults to <repo>/.mustql/suppressions.json.")
     scan_p.add_argument("--diff", help="Only report findings in files changed against this git ref.")
+    scan_p.add_argument("--no-extract", action="store_true", help="Use the existing database and skip extract.")
+
+    hunt_p = sub.add_parser("hunt", help="Turn a plain request into a MustQL query and show the engine rows.")
+    hunt_p.add_argument("text", nargs="+", help="Plain request or MustQL query.")
+    hunt_p.add_argument("--path", default=".", help="Repository root to extract and query.")
+    hunt_p.add_argument("--db", help="Database path.")
+    hunt_p.add_argument("--format", choices=["table", "json", "csv"], default="table")
+    hunt_p.add_argument("--no-extract", action="store_true", help="Use the existing database and skip extract.")
 
     baseline_p = sub.add_parser("baseline", help="Write a findings baseline for later scans.")
     baseline_sub = baseline_p.add_subparsers(dest="baseline_command", required=True)
@@ -68,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
     baseline_write.add_argument("--db", help="Database path.")
     baseline_write.add_argument("--path", default=".")
     baseline_write.add_argument("--baseline-file", help="Baseline JSON path.")
+    baseline_write.add_argument("--no-extract", action="store_true", help="Use the existing database and skip extract.")
 
     intel_p = sub.add_parser("intel", help="Update or inspect CVE and threat-intelligence matches.")
     intel_sub = intel_p.add_subparsers(dest="intel_command", required=True)
@@ -76,6 +88,7 @@ def main(argv: list[str] | None = None) -> int:
     intel_update.add_argument("--path", default=".", help="Repository root used to find the default database.")
     intel_update.add_argument("--offline", action="store_true", help="Use cached OSV data and local intel only.")
     intel_update.add_argument("--intel-file", help="Local threat intelligence JSON file.")
+    intel_update.add_argument("--no-extract", action="store_true", help="Use the existing database and skip extract.")
     intel_status = intel_sub.add_parser("status", help="Show stored threat matches.")
     intel_status.add_argument("--db", help="Database path.")
     intel_status.add_argument("--path", default=".")
@@ -96,7 +109,9 @@ def main(argv: list[str] | None = None) -> int:
     review_p.add_argument("--intel", action="store_true", help="Include CVE and threat-intelligence findings.")
     review_p.add_argument("--offline", action="store_true", help="Use cached OSV data and local intel only.")
     review_p.add_argument("--intel-file", help="Local threat intelligence JSON file.")
-    review_p.add_argument("--format", choices=["text", "json"], default="text")
+    review_p.add_argument("--format", choices=["text", "notes", "html", "json"], default="text")
+    review_p.add_argument("--out", help="Write the review to a file.")
+    review_p.add_argument("--no-extract", action="store_true", help="Use the existing database and skip extract.")
 
     sub.add_parser("tables", help="List queryable tables.")
     schema_p = sub.add_parser("schema", help="Show columns for one table or every table.")
@@ -127,6 +142,19 @@ def _db_from_args(args: argparse.Namespace) -> Path:
     return default_db_path(root if root.is_dir() else root.parent)
 
 
+def _ready_db(args: argparse.Namespace) -> Path:
+    root = Path(getattr(args, "path", ".")).resolve()
+    db_path = _db_from_args(args)
+    if getattr(args, "no_extract", False):
+        if not db_path.exists():
+            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        return db_path
+    refresh = not getattr(args, "db", None)
+    if getattr(args, "db", None) and not db_path.exists():
+        refresh = True
+    return ensure_database(root if root.exists() else Path("."), db_path, refresh=refresh)
+
+
 def _repo_from_db(db_path: Path, fallback: str) -> str:
     try:
         meta = read_meta(db_path)
@@ -145,11 +173,17 @@ def _render_scan(findings: list[dict], events: list[dict], fmt: str) -> str:
                 "Line": item["Line"],
                 "Cwe": item.get("Cwe", ""),
                 "Cve": item.get("Cve", ""),
+                "Path": item.get("Path", ""),
+                "Fix": item.get("Fix", ""),
                 "Message": item["Message"],
             }
             for item in findings
         ]
         return render(rows, "table")
+    if fmt == "notes":
+        return render_notes(findings)
+    if fmt == "html":
+        return render_html(findings)
     if fmt == "csv":
         rows = [{k: v for k, v in event.items() if k != "RuleId"} for event in events]
         return render(rows, "csv")
@@ -197,9 +231,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "query":
-        db_path = _db_from_args(args)
-        if not db_path.exists():
-            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        db_path = _ready_db(args)
         text = args.text
         if args.file:
             text = Path(args.file).read_text(encoding="utf-8")
@@ -210,9 +242,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "scan":
-        db_path = _db_from_args(args)
-        if not db_path.exists():
-            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        db_path = _ready_db(args)
         findings = scan_db(
             db_path,
             args.pack,
@@ -234,6 +264,9 @@ def _dispatch(args: argparse.Namespace) -> int:
             Path(args.out).write_text(rendered + ("\n" if rendered else ""), encoding="utf-8")
         else:
             print(rendered)
+        if args.format == "html" and not args.out:
+            Path("mustql-review.html").write_text(rendered, encoding="utf-8")
+            print("Wrote mustql-review.html", file=sys.stderr)
         if args.send:
             result = send_events(events, args.send, fmt=args.format if args.format in FORMATS else "json", output=args.out, url=args.url)
             print(json.dumps(result), file=sys.stderr)
@@ -245,10 +278,17 @@ def _dispatch(args: argparse.Namespace) -> int:
         print(json.dumps(result, indent=2))
         return 0
 
+    if args.command == "hunt":
+        db_path = _ready_db(args)
+        request = " ".join(args.text).strip()
+        query = request if looks_like_query(request) else hunt_query(request)
+        print(f"Query: {query}", file=sys.stderr)
+        rows = query_db(db_path, query)
+        print(render(rows, args.format))
+        return 1 if rows else 0
+
     if args.command == "review":
-        db_path = _db_from_args(args)
-        if not db_path.exists():
-            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        db_path = _ready_db(args)
         result = review_db(
             db_path,
             pack=args.pack,
@@ -259,9 +299,17 @@ def _dispatch(args: argparse.Namespace) -> int:
             intel_file=args.intel_file,
         )
         if args.format == "json":
-            print(json.dumps(result, indent=2, default=str))
+            rendered = json.dumps(result, indent=2, default=str)
+        elif args.format == "html":
+            rendered = render_html(result["findings"], title="MustQL review")
+        elif args.format == "notes":
+            rendered = render_notes(result["findings"])
         else:
-            print(render_review(result))
+            rendered = render_review(result)
+        if args.out:
+            Path(args.out).write_text(rendered + ("\n" if rendered else ""), encoding="utf-8")
+        else:
+            print(rendered)
         return 1 if result["findings"] or result["rows"] else 0
 
     if args.command == "tables":
@@ -289,9 +337,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "baseline":
-        db_path = _db_from_args(args)
-        if not db_path.exists():
-            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        db_path = _ready_db(args)
         path = write_scan_baseline(db_path, args.pack, args.baseline_file)
         print(f"Wrote baseline to {path}")
         return 0
@@ -302,9 +348,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 0
 
     if args.command == "intel":
-        db_path = _db_from_args(args)
-        if not db_path.exists():
-            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        db_path = _ready_db(args)
         if args.intel_command == "update":
             summary = update_intel(db_path, offline=args.offline, intel_file=args.intel_file)
             print(json.dumps(summary, indent=2))
@@ -314,9 +358,7 @@ def _dispatch(args: argparse.Namespace) -> int:
         return 1 if threats else 0
 
     if args.command == "status":
-        db_path = _db_from_args(args)
-        if not db_path.exists():
-            raise FileNotFoundError(f"No database at {db_path}. Run 'mustql extract' first.")
+        db_path = _ready_db(args)
         status = database_status(db_path)
         print(json.dumps(status, indent=2))
         return 0

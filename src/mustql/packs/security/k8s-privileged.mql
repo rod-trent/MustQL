@@ -1,0 +1,8 @@
+// @id mustql/k8s-privileged
+// @name Kubernetes or Helm privileged workload
+// @severity error
+// @description A Kubernetes or Helm manifest enables privileged mode or host networking.
+Iac
+| where Kind in ("kubernetes", "helm")
+| where Value contains "privileged=True" or Value contains "privileged=true" or Value contains "hostNetwork=True" or Value contains "hostNetwork=true" or Value contains "privileged: true" or Value contains "hostNetwork: true"
+| project File, Kind, Name, Value, StartLine

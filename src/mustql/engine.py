@@ -22,6 +22,21 @@ from mustql.schema import TABLES
 from mustql.store import default_db_path, read_meta, table_counts, table_rows, write_database
 
 
+def ensure_database(
+    root: Path,
+    db_path: Path | None = None,
+    *,
+    refresh: bool = False,
+    full: bool = False,
+) -> Path:
+    """Extract when the database is missing, or refresh it when asked."""
+    root = root.resolve()
+    db_path = db_path or default_db_path(root if root.is_dir() else root.parent)
+    if refresh or full or not db_path.exists():
+        extract_to_db(root, db_path, full=full)
+    return db_path
+
+
 def extract_to_db(root: Path, db_path: Path | None = None, full: bool = False) -> tuple[Path, dict]:
     root = root.resolve()
     db_path = db_path or default_db_path(root if root.is_dir() else root.parent)

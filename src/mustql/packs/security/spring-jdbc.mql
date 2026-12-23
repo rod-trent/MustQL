@@ -1,0 +1,9 @@
+// @id mustql/spring-jdbc
+// @name Spring JDBC query from input
+// @severity error
+// @description Request data reaches JdbcTemplate query or execute.
+Flows
+| where SinkKind == "sql"
+| where SinkCall in ("query", "execute", "JdbcTemplate")
+| where Sanitized == false
+| project File, Function, Source, SinkCall, Path, StartLine

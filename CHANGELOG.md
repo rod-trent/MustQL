@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+- Extract automatically for `scan`, `query`, `hunt`, `review`, `intel`, and `baseline`.
+- Add `mustql hunt` for plain requests that become MustQL queries.
+- Resolve assigned callees, `getattr` lookups, and request-like parameters.
+- Extract Kubernetes, Helm, CloudFormation, Bicep, and Ansible into `Iac`.
+- Add framework and platform rules to the security pack.
+- Write findings as review notes and as an HTML report with CWE and fix guidance.
+
 ## 0.12.0
 
 - Point install docs, PyPI metadata, and the documentation site at `python -m pip install mustql`.

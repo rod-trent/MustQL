@@ -25,6 +25,7 @@ import tree_sitter_typescript
 
 from mustql.deps import collect_dependencies
 from mustql.iac import config_language, extract_config
+from mustql.platform import extract_platform, platform_language
 from mustql.match import mentions
 from mustql.models import (
     LANGUAGE_BY_SUFFIX,
@@ -75,7 +76,7 @@ CACHE_TABLES = [
     for name in TABLES
     if name not in {"CallEdges", "Dependencies", "Threats"}
 ]
-CACHE_VERSION = 12
+CACHE_VERSION = 13
 
 FUNCTION_TYPES = {
     "python": {"function_definition"},
@@ -369,8 +370,11 @@ class Extractor:
         from mustql.flow import emit_resolved_local_flows
 
         from mustql.iac import resolve_iac
+        from mustql.resolve import resolve_dynamic_calls
 
         resolve_iac(self.result)
+        resolve_names(self.result)
+        resolve_dynamic_calls(self.result)
         resolve_names(self.result)
         _emit_call_edges(self.result)
         emit_resolved_local_flows(self.result)
@@ -378,13 +382,17 @@ class Extractor:
         emit_program_flows(self.result)
 
     def _extract_file(self, path: Path, root: Path) -> None:
-        language = LANGUAGE_BY_SUFFIX.get(path.suffix.lower()) or config_language(path)
-        if not language:
-            return
         try:
             source = path.read_bytes()
         except OSError as exc:
             self.result.errors.append(f"{path}: {exc}")
+            return
+        language = (
+            LANGUAGE_BY_SUFFIX.get(path.suffix.lower())
+            or config_language(path)
+            or platform_language(path, source)
+        )
+        if not language:
             return
         rel = path.resolve().relative_to(root.resolve()).as_posix()
         digest = hashlib.sha256(source).hexdigest()
@@ -409,6 +417,10 @@ class Extractor:
         )
         if language in {"workflow", "docker", "shell", "terraform"}:
             extract_config(self.result, path, root, file_id, language, source)
+            self.result.files_extracted += 1
+            return
+        if language in {"kubernetes", "helm", "cloudformation", "bicep", "ansible"}:
+            extract_platform(self.result, path, root, file_id, language, source)
             self.result.files_extracted += 1
             return
         parser_key = _parser_key(language, path.suffix.lower())

@@ -1,0 +1,9 @@
+// @id mustql/express-send
+// @name Express response writes untrusted HTML
+// @severity error
+// @description Request data reaches res.send or res.write without sanitization.
+Flows
+| where SinkCall in ("send", "write")
+| where SinkKind == "html"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, Path, StartLine

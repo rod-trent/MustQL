@@ -1,0 +1,9 @@
+// @id mustql/aspnet-sql
+// @name ASP.NET SQL command from input
+// @severity error
+// @description Request data reaches SqlCommand.
+Flows
+| where SinkKind == "sql"
+| where SinkCall contains "SqlCommand"
+| where Sanitized == false
+| project File, Function, Source, SinkCall, Path, StartLine

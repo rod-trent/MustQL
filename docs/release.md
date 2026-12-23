@@ -1,12 +1,12 @@
 # Release
 
-MustQL 0.11.2 is published on PyPI. Version 0.12.0 uses the same path.
+MustQL 0.12.0 is published on PyPI. Version 0.13.0 uses the same path.
 
 ## Publish a release
 
 1. Set the same version in `pyproject.toml` and `src/mustql/__init__.py`.
 2. Push that commit to `main`.
-3. Create a GitHub Release whose tag is `v` plus that version, for example `v0.12.0`.
+3. Create a GitHub Release whose tag is `v` plus that version, for example `v0.13.0`.
 
 Publishing the release runs `.github/workflows/publish.yml`. The workflow checks that the tag matches the package version, builds the sdist and wheel, and uploads them to PyPI with trusted publishing.
 

@@ -1,0 +1,9 @@
+// @id mustql/django-mark-safe
+// @name Django mark_safe on untrusted HTML
+// @severity error
+// @description Untrusted input reaches mark_safe or another HTML sink.
+Flows
+| where SinkKind == "html"
+| where Sanitized == false
+| where SinkCall in ("mark_safe", "HttpResponse")
+| project File, Function, Source, SinkCall, Path, StartLine
