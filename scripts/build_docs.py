@@ -27,6 +27,7 @@ NAV = [
     ("ci.html", "CI and code scanning"),
     ("architecture.html", "Architecture"),
     ("limits.html", "Limits"),
+    ("release.html", "Release"),
 ]
 
 
@@ -69,7 +70,7 @@ def render_home(pages: dict[str, Path]) -> str:
 cd MustQL
 python -m pip install -e .</code></pre>
     <p>Until the package is on PyPI:</p>
-    <pre><code>python -m pip install "git+https://github.com/rod-trent/MustQL.git@v0.11.0"</code></pre>
+    <pre><code>python -m pip install "git+https://github.com/rod-trent/MustQL.git@v0.11.1"</code></pre>
     <h2>Docs</h2>
     <ul class="doc-list">{''.join(links)}</ul>
     <p><a href="https://github.com/rod-trent/MustQL">Source on GitHub</a></p>
