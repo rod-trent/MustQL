@@ -25,10 +25,10 @@ python -m pip install -e .
 Until the package is on PyPI:
 
 ```bash
-python -m pip install "git+https://github.com/rod-trent/MustQL.git@v0.11.0"
+python -m pip install "git+https://github.com/rod-trent/MustQL.git@v0.11.1"
 ```
 
-The package name is `mustql`. After the 0.11.0 release is published to PyPI, install with `python -m pip install mustql`.
+The package name is `mustql`. After the 0.11.1 release is published to PyPI, install with `python -m pip install mustql`.
 
 ## Quick start
 
@@ -84,6 +84,7 @@ mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine
 - [Review](docs/review.md)
 - [Architecture](docs/architecture.md)
 - [Limits](docs/limits.md)
+- [Release](docs/release.md)
 
 ## License
 

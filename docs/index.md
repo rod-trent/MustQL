@@ -12,3 +12,4 @@
 - [CI and GitHub code scanning](ci.md)
 - [Architecture](architecture.md)
 - [Limits](limits.md)
+- [Release](release.md)

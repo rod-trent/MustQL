@@ -1,0 +1,21 @@
+# Changelog
+
+## 0.11.1
+
+- Prepare the first PyPI release of `mustql`.
+- Publish from a GitHub Release through PyPI trusted publishing.
+- Point the temporary git install and `mustql init` workflow at the `v0.11.1` tag until the package is on PyPI.
+- Keep the README summary of supported SIEM destinations.
+
+## 0.11.0
+
+- Extract Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift.
+- Extract GitHub Actions workflows, Dockerfiles, shell scripts, and Terraform.
+- Hunt unpinned actions, curl-to-shell, privileged containers, root users, and public exposure.
+- Write SARIF `codeFlows` from finding paths.
+- Scaffold `mustql.yaml`, a local pack, and a GitHub workflow with `mustql init`.
+- Read Poetry, Pipfile, uv, Yarn, pnpm, and Cargo lockfiles.
+- Reuse unchanged files during extract.
+- Support parameterized query functions, HTTP route hunts, field-sensitive flows, query-time `flow`, branches, guards, and CVE reachability.
+- Support CI SARIF, baselines, suppressions, and repo packs.
+- Export findings to Splunk, Microsoft Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook or syslog collector.
