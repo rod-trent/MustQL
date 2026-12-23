@@ -48,7 +48,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install MustQL
-        run: python -m pip install "git+https://github.com/rod-trent/MustQL.git@v0.11.1"
+        run: python -m pip install mustql
       - name: Extract
         run: mustql extract .
       - name: Scan

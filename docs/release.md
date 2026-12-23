@@ -1,12 +1,16 @@
 # Release
 
-MustQL 0.11.1 is the first package release intended for PyPI. Tag `v0.11.0` stays on the earlier commit. Tag `v0.11.1` is created from the release commit on `main`.
+MustQL 0.11.1 is published on PyPI. Later releases use the same path.
 
-## What this repository can publish
+## Publish a release
 
-Publishing a GitHub Release for tag `v0.11.1` runs `.github/workflows/publish.yml`. That workflow checks that the tag matches the package version, builds the sdist and wheel, and uploads them to PyPI with trusted publishing.
+1. Set the same version in `pyproject.toml` and `src/mustql/__init__.py`.
+2. Push that commit to `main`.
+3. Create a GitHub Release whose tag is `v` plus that version, for example `v0.11.2`.
 
-The workflow needs a PyPI trusted publisher before the first upload:
+Publishing the release runs `.github/workflows/publish.yml`. The workflow checks that the tag matches the package version, builds the sdist and wheel, and uploads them to PyPI with trusted publishing.
+
+The trusted publisher is:
 
 - PyPI project name: `mustql`
 - Owner: `rod-trent`
@@ -14,18 +18,14 @@ The workflow needs a PyPI trusted publisher before the first upload:
 - Workflow: `publish.yml`
 - Environment: `pypi`
 
-Create the `pypi` environment in the GitHub repository, then create the GitHub Release from `main` with tag `v0.11.1`.
+If the `pypi` environment requires a reviewer, approve the deployment on the Publish run.
 
-## After PyPI has the package
-
-Confirm the upload:
+## Confirm the upload
 
 ```bash
 python -m pip install mustql
 mustql --version
 ```
-
-Then switch the install docs and the `mustql init` workflow from the git tag to `python -m pip install mustql`.
 
 ## Local check
 

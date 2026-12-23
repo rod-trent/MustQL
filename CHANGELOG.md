@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.2
+
+- Install MustQL from PyPI with `python -m pip install mustql`.
+- Write that same install line from `mustql init`.
+
 ## 0.11.1
 
 - Prepare the first PyPI release of `mustql`.

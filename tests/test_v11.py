@@ -55,7 +55,7 @@ def test_init_writes_starter_files(tmp_path):
     assert (tmp_path / "mustql.yaml").exists()
     assert (tmp_path / ".mustql" / "packs" / "local" / "remote-eval.mql").exists()
     workflow = (tmp_path / ".github" / "workflows" / "mustql.yml").read_text(encoding="utf-8")
-    assert "git+https://github.com/rod-trent/MustQL.git@v0.11.1" in workflow
+    assert "python -m pip install mustql" in workflow
     assert written
     again = init_repo(tmp_path)
     assert again == []

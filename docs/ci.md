@@ -41,7 +41,7 @@ Inputs:
 
 SARIF results include `partialFingerprints.mustqlFindingV1` so GitHub code scanning can keep the same alert attached across runs. When a finding has a `Path` with two or more steps, SARIF also includes `codeFlows` for that path.
 
-`mustql init` writes a starter workflow that installs MustQL from `git+https://github.com/rod-trent/MustQL.git@v0.11.1`, extracts the repository, and uploads SARIF. After the package is published to PyPI, that install line can switch to `python -m pip install mustql`.
+`mustql init` writes a starter workflow that installs MustQL with `python -m pip install mustql`, extracts the repository, and uploads SARIF.
 
 A scan with findings still uploads SARIF. The action fails only when MustQL exits with an error.
 
