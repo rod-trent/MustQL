@@ -75,7 +75,7 @@ CACHE_TABLES = [
     for name in TABLES
     if name not in {"CallEdges", "Dependencies", "Threats"}
 ]
-CACHE_VERSION = 11
+CACHE_VERSION = 12
 
 FUNCTION_TYPES = {
     "python": {"function_definition"},
@@ -368,6 +368,9 @@ class Extractor:
 
         from mustql.flow import emit_resolved_local_flows
 
+        from mustql.iac import resolve_iac
+
+        resolve_iac(self.result)
         resolve_names(self.result)
         _emit_call_edges(self.result)
         emit_resolved_local_flows(self.result)

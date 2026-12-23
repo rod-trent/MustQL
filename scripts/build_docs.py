@@ -66,10 +66,8 @@ def render_home(pages: dict[str, Path]) -> str:
 | project File, Function, Source, SinkCall, Path</code></pre>
     <p>The engine runs locally. Findings can go to Splunk, Microsoft Sentinel, Elastic, QRadar, CrowdStrike Falcon Next-Gen SIEM, or any webhook or syslog collector.</p>
     <h2>Install</h2>
-    <pre><code>git clone https://github.com/rod-trent/MustQL.git
-cd MustQL
-python -m pip install -e .</code></pre>
     <pre><code>python -m pip install mustql</code></pre>
+    <p>Python 3.11 or later is required. From a clone, use <code>python -m pip install -e .</code>.</p>
     <h2>Docs</h2>
     <ul class="doc-list">{''.join(links)}</ul>
     <p><a href="https://github.com/rod-trent/MustQL">Source on GitHub</a></p>

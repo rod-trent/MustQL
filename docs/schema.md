@@ -27,9 +27,9 @@ Every supported language is extracted into the same tables. Queries target these
 | `Guards` | A modeled auth, permission, or check site |
 | `Routes` | An HTTP route handler |
 | `Workflows` | A GitHub Actions job, `uses` step, or `run` step |
-| `Docker` | A Dockerfile instruction |
+| `Docker` | A Dockerfile instruction, including the build stage |
 | `Shell` | A shell script command |
-| `Iac` | A Terraform or similar infrastructure line |
+| `Iac` | A Terraform block or attribute |
 
 ## Files
 
@@ -145,15 +145,21 @@ Every supported language is extracted into the same tables. Queries target these
 
 ## Docker
 
-`Id`, `FileId`, `File`, `Instruction`, `Value`, `StartLine`
+`Id`, `FileId`, `File`, `Stage`, `Instruction`, `Value`, `StartLine`
+
+`Stage` is the `AS` name from `FROM`, or the stage number when the Dockerfile does not name the stage.
 
 ## Shell
 
 `Id`, `FileId`, `File`, `Command`, `Text`, `StartLine`
 
+When a later command uses a local assignment such as `FETCH=curl`, `Text` keeps the original command and appends the expanded form.
+
 ## Iac
 
 `Id`, `FileId`, `File`, `Kind`, `Name`, `Value`, `StartLine`
+
+`Name` is a Terraform address such as `resource.aws_s3_bucket_acl.public.acl` or `module.bucket.source`. After extract, MustQL interpolates `var`, `local`, and local module inputs into `Value`.
 
 Inspect the live schema with:
 

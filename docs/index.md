@@ -1,5 +1,7 @@
 # MustQL documentation
 
+Published site: [https://mustql-seven.vercel.app](https://mustql-seven.vercel.app)
+
 Build the static site with `python scripts/build_docs.py`.
 
 - [Getting started](getting-started.md)

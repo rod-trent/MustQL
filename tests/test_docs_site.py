@@ -13,6 +13,7 @@ def test_docs_site_build(tmp_path):
     schema = (site / "schema.html").read_text(encoding="utf-8")
     language = (site / "language.html").read_text(encoding="utf-8")
     assert "Query code as data" in home
+    assert "python -m pip install mustql" in home
     assert 'href="/getting-started.html"' in home
     assert "<table>" in schema
     assert "Flows" in schema

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.12.0
+
+- Point install docs, PyPI metadata, and the documentation site at `python -m pip install mustql`.
+- Publish the docs at `https://mustql-seven.vercel.app`.
+- Parse GitHub Actions workflows as YAML, including job names, step names, and recorded expressions.
+- Parse Dockerfiles as instructions with continued lines and build stages.
+- Expand simple local shell assignments when recording commands.
+- Parse Terraform blocks and attributes, and interpolate locals, variable defaults, and local module inputs.
+- Pin the starter workflow and CI docs to current action versions.
+
 ## 0.11.2
 
 - Install MustQL from PyPI with `python -m pip install mustql`.

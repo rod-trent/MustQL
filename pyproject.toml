@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mustql"
-version = "0.11.2"
+version = "0.12.0"
 description = "Query code as data with a readable pipeline language."
 readme = "README.md"
 license = "MIT"
@@ -35,6 +35,7 @@ dependencies = [
   "tree-sitter-rust>=0.23",
   "tree-sitter-kotlin>=1.0",
   "tree-sitter-swift>=0.7",
+  "pyyaml>=6.0",
 ]
 
 [project.optional-dependencies]
@@ -45,7 +46,7 @@ mustql = "mustql.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/rod-trent/MustQL"
-Documentation = "https://github.com/rod-trent/MustQL/tree/main/docs"
+Documentation = "https://mustql-seven.vercel.app"
 Repository = "https://github.com/rod-trent/MustQL"
 Issues = "https://github.com/rod-trent/MustQL/issues"
 

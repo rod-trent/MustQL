@@ -5,13 +5,15 @@ MustQL has three steps: extract, query, scan.
 ## 1. Install
 
 ```bash
-python -m pip install -e .
+python -m pip install mustql
 ```
 
 Python 3.11 or later is required.
 
+From a clone:
+
 ```bash
-python -m pip install mustql
+python -m pip install -e .
 ```
 
 Scaffold a repository with:

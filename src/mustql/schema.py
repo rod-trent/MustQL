@@ -222,7 +222,7 @@ TABLES: dict[str, list[str]] = {
         "StartLine",
     ],
     "Workflows": ["Id", "FileId", "File", "Job", "Step", "Uses", "Run", "StartLine"],
-    "Docker": ["Id", "FileId", "File", "Instruction", "Value", "StartLine"],
+    "Docker": ["Id", "FileId", "File", "Stage", "Instruction", "Value", "StartLine"],
     "Shell": ["Id", "FileId", "File", "Command", "Text", "StartLine"],
     "Iac": ["Id", "FileId", "File", "Kind", "Name", "Value", "StartLine"],
 }
@@ -250,8 +250,8 @@ TABLE_HELP: dict[str, str] = {
     "Branches": "Control-flow branches such as if, switch, try, for, and while.",
     "Guards": "Modeled auth, permission, and check sites that can protect a later sink.",
     "Routes": "HTTP route handlers such as Flask routes or Express app.get paths.",
-    "Workflows": "GitHub Actions jobs, uses steps, and run steps.",
-    "Docker": "Dockerfile instructions such as FROM, USER, RUN, and EXPOSE.",
-    "Shell": "Shell script commands.",
-    "Iac": "Terraform and similar infrastructure lines.",
+    "Workflows": "GitHub Actions jobs, uses steps, and run steps, including recorded expressions.",
+    "Docker": "Dockerfile instructions such as FROM, USER, RUN, and EXPOSE, with the build stage.",
+    "Shell": "Shell script commands, including simple local variable expansion.",
+    "Iac": "Terraform blocks and attributes, with locals, defaults, and local module inputs interpolated.",
 }

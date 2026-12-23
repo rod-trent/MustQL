@@ -1,13 +1,16 @@
 # Limits
 
-MustQL 0.11 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
+MustQL 0.12 is a working code-query engine. It is broader than the first hunter, and it is still honest about what the extractor can see.
 
 ## Extraction
 
 - No build step. Incomplete or invalid files are parsed best-effort.
 - Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift are extracted.
-- GitHub Actions workflows, Dockerfiles, shell scripts, and Terraform are extracted with line-based parsing. That pass records the text it sees. It does not evaluate YAML expressions, Docker build stages, shell expansion, or Terraform modules.
-- Extract hashes each file and reuses unchanged rows, then rebuilds aliases, call edges, and flows.
+- GitHub Actions workflows are parsed as YAML. Job names, step names, `uses`, and `run` are recorded. `${{ }}` expressions are kept as written. MustQL does not interpolate secrets or runtime context.
+- Dockerfiles are parsed as instructions, including continued lines and named or numbered build stages. MustQL does not run a build or expand `ARG` values from the environment.
+- Shell scripts are split into commands, including continued lines. Simple local assignments such as `FETCH=curl` are expanded in later commands. MustQL does not execute the script or expand command substitution.
+- Terraform is parsed into blocks and attributes. Locals, variable defaults, and local module inputs are interpolated after extract. Remote modules are recorded by source and are not downloaded.
+- Extract hashes each file and reuses unchanged rows, then rebuilds aliases, call edges, flows, and Terraform interpolation.
 - tree-sitter sees syntax. Import aliases are resolved by name. Types and dynamic calls are still best-effort.
 - Call edges prefer an imported file, then the same file, then a same-language name match.
 

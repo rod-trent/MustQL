@@ -17,13 +17,17 @@ The engine is AI-free. Extraction, queries, packs, SARIF, and SIEM export all ru
 ## Install
 
 ```bash
+python -m pip install mustql
+```
+
+Python 3.11 or later is required.
+
+From a clone:
+
+```bash
 git clone https://github.com/rod-trent/MustQL.git
 cd MustQL
 python -m pip install -e .
-```
-
-```bash
-python -m pip install mustql
 ```
 
 ## Quick start
@@ -50,10 +54,11 @@ On Windows PowerShell, keep the query in single quotes:
 mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine'
 ```
 
-## What version 0.11 does
+## What version 0.12 does
 
 - Extracts Python, JavaScript, TypeScript, Go, Java, C#, Ruby, PHP, C, C++, Rust, Kotlin, and Swift
-- Extracts GitHub Actions workflows, Dockerfiles, shell scripts, and Terraform into `Workflows`, `Docker`, `Shell`, and `Iac`
+- Parses GitHub Actions workflows, Dockerfiles, shell scripts, and Terraform into `Workflows`, `Docker`, `Shell`, and `Iac`
+- Records workflow expressions, Docker build stages, simple shell expansion, and local Terraform module inputs
 - Hunts unpinned actions, curl-to-shell, privileged containers, root users, and public exposure
 - Writes SARIF `codeFlows` from finding paths
 - Scaffolds `mustql.yaml`, a local pack, and a GitHub workflow with `mustql init`
@@ -68,7 +73,9 @@ mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine
 
 ## Docs
 
-The same pages are published as a static site. Build them with `python scripts/build_docs.py`.
+Published documentation: [https://mustql-seven.vercel.app](https://mustql-seven.vercel.app)
+
+The same pages are in this repository. Build the static site with `python scripts/build_docs.py`.
 
 - [Getting started](docs/getting-started.md)
 - [Language](docs/language.md)

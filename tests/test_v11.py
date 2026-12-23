@@ -43,7 +43,7 @@ def test_sarif_code_flows(tmp_path):
     extract_to_db(SAMPLE, db)
     findings = [item for item in scan_db(db, "security") if item.get("Path")]
     assert findings
-    sarif = to_sarif(findings, "0.11.1")
+    sarif = to_sarif(findings, "0.12.0")
     flows = [item for item in sarif["runs"][0]["results"] if item.get("codeFlows")]
     assert flows
     steps = flows[0]["codeFlows"][0]["threadFlows"][0]["locations"]
