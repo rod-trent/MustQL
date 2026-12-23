@@ -1,6 +1,6 @@
 # Release
 
-MustQL 0.11.1 is the first package release intended for PyPI. Tag `v0.11.0` stays on the earlier commit. Create `v0.11.1` from the release commit on `main`.
+MustQL 0.11.1 is the first package release intended for PyPI. Tag `v0.11.0` stays on the earlier commit. Tag `v0.11.1` is created from the release commit on `main`.
 
 ## What this repository can publish
 

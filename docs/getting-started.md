@@ -100,7 +100,7 @@ guards:
   - require_login
 ```
 
-The sample also pins packages with public CVEs:
+The sample also pins packages with public CVEs, including `log4j-core` 2.14.1. Dependabot leaves those fixture pins in place.
 
 ```bash
 mustql intel update --path examples/vulnerable --offline

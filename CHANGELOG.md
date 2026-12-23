@@ -6,6 +6,7 @@
 - Publish from a GitHub Release through PyPI trusted publishing.
 - Point the temporary git install and `mustql init` workflow at the `v0.11.1` tag until the package is on PyPI.
 - Keep the README summary of supported SIEM destinations.
+- Restore the vulnerable sample Maven pin and keep Dependabot from updating that fixture.
 
 ## 0.11.0
 
