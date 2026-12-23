@@ -1,0 +1,7 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": null,
+  "installCommand": "echo 'Skipping package install for the documentation site.'",
+  "buildCommand": "python3 scripts/build_docs.py",
+  "outputDirectory": "site"
+}

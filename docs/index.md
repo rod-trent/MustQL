@@ -1,5 +1,7 @@
 # MustQL documentation
 
+Build the static site with `python scripts/build_docs.py`.
+
 - [Getting started](getting-started.md)
 - [Language](language.md)
 - [Schema](schema.md)

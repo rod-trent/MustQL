@@ -72,6 +72,8 @@ mustql query 'Calls | where Callee == "eval" | project File, Function, StartLine
 
 ## Docs
 
+The same pages are published as a static site. Build them with `python scripts/build_docs.py`.
+
 - [Getting started](docs/getting-started.md)
 - [Language](docs/language.md)
 - [Schema](docs/schema.md)
